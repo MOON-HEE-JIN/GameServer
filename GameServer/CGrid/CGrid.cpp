@@ -4,7 +4,7 @@
 #include "../NetWork/CNetServer.h"
 #include "../CPlayer.h"
 #include "../Log/CLog.h"
-#include "../MainWorld/CMainWorld.h"
+#include "../Zone/CZoneBasic.h"
 
 #include "../Stub/GameClient.StructDef.g.h"
 #include "../Stub/GameClient.EnumDef.g.h"
@@ -260,19 +260,20 @@ void CGrid::EntityJobRun()
 			break;
 		case EGRID_MSG_TYPE::GRID_MSG_LEAVE:
 		{
+			CPlayer* player = static_cast<CPlayer*>(pEntity);
 			int routingGridID = pEntity->GetRoutingGridID();
 			if (routingGridID != m_iID)
 			{
 				CGrid* pRoutingGrid = m_parent->GetGrid(routingGridID);
 				if (pRoutingGrid != nullptr)
 				{
-					pRoutingGrid->EnqueueEntityJob(
-						EGRID_MSG_TYPE::GRID_MSG_LEAVE, pEntity,
-						routingGridID, pEntity->GetTilePos());
+					pRoutingGrid->EnqueueLeave(player, msg.destination);
 				}
-				else if (!(pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
+				else if (msg.destination || !(pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
 					static_cast<CPlayer*>(pEntity)->GetRelease() && pEntity->GetGridID() < 0))
 				{
+					if (msg.destination)
+						msg.destination->RollbackPush();
 					g_LogGame.ELog("ERROR Leave Route Entity:%d Route:%d Grid:%d",
 						pEntity->GetID(), routingGridID, pEntity->GetGridID());
 					if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
@@ -289,10 +290,24 @@ void CGrid::EntityJobRun()
 			}
 
 			pEntity->StopMovement();
-			if (!OnLeaveGrid(pEntity, pEntity->GetTilePos()) &&
-				pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
+			if (!OnLeaveGrid(pEntity, pEntity->GetTilePos()))
 			{
-				g_Net.PlayerDisConnect(static_cast<CPlayer*>(pEntity)->GetSessionHandle());
+				if (msg.destination)
+					msg.destination->RollbackPush();
+				g_Net.PlayerDisConnect(player->GetSessionHandle());
+				break;
+			}
+
+			if (CZoneBasic* destination = msg.destination)
+			{
+				ZONE_CHANGE_JOB ack(eZONESTATUS::LEAVE, player,
+					destination->GetChannel(), destination->GetZoneID(),
+					m_parent->GetChannel(), m_parent->GetZoneID(), true, true);
+				if (!destination->Enqueue(ack))
+				{
+					destination->RollbackPush();
+					g_Net.PlayerDisConnect(player->GetSessionHandle());
+				}
 			}
 		}
 			break;
@@ -591,10 +606,11 @@ void CGrid::OnTeleportRollback(CEntity* pEntity, const COORDINATE& sourceTile,
 	}
 }
 
-void CGrid::Init(int id, CMainWorld* pParent)
+void CGrid::Init(int id, CZoneBasic* pParent)
 {
 	m_iID = id;
 	m_parent = pParent;
+	m_iRunID = pParent->GetProcID();
 }
 
 void CGrid::OnRegisterTile(CTile* pTile)
@@ -620,6 +636,13 @@ void CGrid::PushEntityJob(int type, CEntity* pEntity, int sourceGridID,
 	m_queueEntity.Push({ type, pEntity, sourceGridID, sourceTile, sourcePosition });
 }
 
+void CGrid::EnqueueLeave(CPlayer* player, CZoneBasic* destination)
+{
+	player->AddQueRef();
+	m_queueEntity.Push({ EGRID_MSG_TYPE::GRID_MSG_LEAVE, player, m_iID,
+		COORDINATE(-1, -1), st_Vector3F{}, destination });
+}
+
 void CGrid::EnqueueEntityJob(
 	int type, CEntity* pEntity, int sourceGridID, const COORDINATE& sourceTile,
 	const st_Vector3F& sourcePosition)
@@ -643,7 +666,8 @@ void CGrid::RemoveMoveVector(CEntity* pEntity)
 void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 {
 	CPlayer* pPlayer = g_Net.GetPlayer(job.PlayerHandle, job.SessionHandle);
-	if (pPlayer == nullptr)
+	if (!pPlayer || pPlayer->GetZoneID() != m_parent->GetZoneID() ||
+		pPlayer->GetChannel() != m_parent->GetChannel())
 		return;
 	if (pPlayer->GetZoneStatus() != eZONESTATUS::STABLE)
 	{

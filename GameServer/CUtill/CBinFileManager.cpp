@@ -44,7 +44,7 @@ bool CBinFileManager::ReadBinZoneFile(const char* filepath)
 	static int Index = 1;
 
 	int procid = (Index + 1) % (ProcThreadCnt - 1) + 1;	// 1 ~ 2 까지
-	CZone* pZone = new CZone(0,Index, procid, 2000);
+	CInstanceZone zone(0, Index, procid, 2000);
 
 	std::vector<BinZoneBounds> vecZoneBounds = bin.GetZoneBoundsVector();
 	{
@@ -76,7 +76,7 @@ bool CBinFileManager::ReadBinZoneFile(const char* filepath)
 			portal.TargetY = vecPortal[i].TargetY;
 			portal.TargetZ = vecPortal[i].TargetZ;
 		
-			pZone->InsertPortal(portal);
+			//zone.InsertPortal(portal);
 		}
 	}
 
@@ -96,7 +96,7 @@ bool CBinFileManager::ReadBinZoneFile(const char* filepath)
 			spawn.LocationX = vecSpawnPoint[i].LocationX;
 			spawn.LocationY = vecSpawnPoint[i].LocationY;
 			spawn.LocationZ = vecSpawnPoint[i].LocationZ;
-			pZone->InsertSpawnPoint(spawn);
+			//zone.InsertSpawnPoint(spawn);
 		}
 	}
 
@@ -112,7 +112,7 @@ bool CBinFileManager::ReadBinZoneFile(const char* filepath)
 			trigger.LocationY = vecTriggerVolume[i].LocationY;
 			trigger.LocationZ = vecTriggerVolume[i].LocationZ;
 			trigger.ParamCount = vecTriggerVolume[i].ParamCount;
-			pZone->InsertTriggerVolume(trigger);
+			//zone.InsertTriggerVolume(trigger);
 		}
 	}
 
@@ -134,7 +134,7 @@ bool CBinFileManager::ReadBinZoneFile(const char* filepath)
 				strcpy_s(stParam.Value, vecParam[i].Value);
 				vecStParam.push_back(stParam);
 			}
-			pZone->InsertTriggerVolumeParam(triggerId, vecStParam);
+			//zone.InsertTriggerVolumeParam(triggerId, vecStParam);
 		}
 	}
 

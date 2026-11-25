@@ -1,7 +1,2 @@
-﻿#pragma once
-#include "CZone.h"
-class CZone_Login :
-    public CZone
-{
-};
-
+#pragma once
+#include "Zone/CZone_Login.h"

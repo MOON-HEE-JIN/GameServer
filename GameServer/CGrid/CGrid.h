@@ -7,8 +7,9 @@
 #include "../CUtill/CEntityManagmentVector.h"
 #include <deque>
 
-class CMainWorld;
+class CZoneBasic;
 class CTile;
+class CPlayer;
 
 struct st_GridJob
 {
@@ -17,6 +18,7 @@ struct st_GridJob
 	int SourceGridID;
 	COORDINATE SourceTile;
 	st_Vector3F SourcePosition;
+	CZoneBasic* destination = nullptr;
 };
 
 class CGrid
@@ -34,7 +36,7 @@ private:
 		COORDINATE SourceTile;
 	};
 
-	CMainWorld* m_parent;
+	CZoneBasic* m_parent;
 
 	int m_iID;
 	int m_iRunID;
@@ -73,7 +75,7 @@ private:
 	bool RemovePlayer(CEntity* pEntity);
 
 public:
-	void Init(int id, CMainWorld* pParent);
+	void Init(int id, CZoneBasic* pParent);
 	void OnRegisterTile(CTile* pTile);
 
 	int GetRunID() { return m_iRunID; }
@@ -83,6 +85,7 @@ public:
 	bool RemoveForTeleport(CEntity* pEntity) { return OnLeaveGrid(pEntity, pEntity->GetTilePos()); };
 
 	void EnqueueProcJob(PROC_MSG& msg);
+	void EnqueueLeave(CPlayer* player, CZoneBasic* destination);
 	void EnqueueEntityJob(int type, CEntity* pEntity, int sourceGridID = -1,
 		const COORDINATE& sourceTile = COORDINATE(-1, -1),
 		const st_Vector3F& sourcePosition = st_Vector3F{});

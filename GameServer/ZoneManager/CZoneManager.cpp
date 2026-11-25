@@ -67,7 +67,7 @@ CZoneManager::CZoneManager()
 		{
 			const int subProcIndex = (channel * 5 + (zone - 2)) % ProcSubThreadCnt;
 			const int procID = ProcLoginThreadCnt + ProcMainThreadCnt + subProcIndex;
-			CZoneBasic* pZone = new CZone(channel, zone, procID, 2000);
+			CZoneBasic* pZone = new CInstanceZone(channel, zone, procID, 2000);
 			m_mapZones[zone].push_back(pZone);
 			g_LogServer.ILog("Create Zone channel : %d, ProcQ : %d, Max : %d", channel, procID, 2000);
 		}
@@ -206,7 +206,7 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 	// 같은 Proc 에서 관리한다면
 	// ReqEnterZone() 은 PacketProc 에서 ZoneChangeJobProcess() 와 같은 Thread 에서 실행
 	// m_queue 에 넣는 게 아니라 여기서 처리가능 하면 바로 처리
-	if (IsEqualProcZoneID(preChannel, preZone, Channel, ToZone))
+	if (!pFromZone->HasGrids() && IsEqualProcZoneID(preChannel, preZone, Channel, ToZone))
 	{
 		if (!pFromZone->LeaveZone(pPlayer))
 			return false;
@@ -226,7 +226,7 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 			return false;
 		}
 
-		if (!pToZone->GetMainWorld())
+		if (!pToZone->HasGrids())
 		{
 			pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
 			SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_ERROR,

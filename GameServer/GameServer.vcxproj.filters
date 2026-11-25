@@ -105,7 +105,7 @@
     <ClCompile Include="NetWork\CBaseNet.cpp">
       <Filter>소스 파일\NetWork</Filter>
     </ClCompile>
-    <ClCompile Include="Zone\CZone.cpp">
+    <ClCompile Include="Zone\CInstanceZone.cpp">
       <Filter>소스 파일\Zone</Filter>
     </ClCompile>
     <ClCompile Include="Zone\CZone_Login.cpp">
@@ -230,7 +230,7 @@
     <ClInclude Include="Observer\ProjectDefineStruct.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
-    <ClInclude Include="Zone\CZone.h">
+    <ClInclude Include="Zone\CInstanceZone.h">
       <Filter>소스 파일\Zone</Filter>
     </ClInclude>
     <ClInclude Include="Zone\CZone_Login.h">

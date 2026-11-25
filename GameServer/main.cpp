@@ -7,11 +7,7 @@
 #include <cstdio>
 
 
-#ifdef __DOCKER__
-CApiClient g_HttpClient("https://loginserver:5080");
-#else
-CApiClient g_HttpClient("https://localhost:5080");
-#endif
+CApiClient g_HttpClient;
 
 int main()
 {

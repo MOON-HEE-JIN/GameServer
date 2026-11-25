@@ -15,41 +15,9 @@ CMainWorld::CMainWorld(int channel, int zoneid, int procid, int maxnum)
 	for (int i = 0; i < MAX_MAINWORLD_THREAD_COUNT; i++)
 		m_vecThreads[i] = NULL;
 
-	m_iWidth = 1024;
-	m_iHeight = 1024;
+	ZeroMemory(params, sizeof(st_ThreadParam) * MAX_MAINWORLD_THREAD_COUNT);
 
-	m_iTileCountW = m_iWidth / DEFAULT_TILE_SIZE;
-	m_iTileCountH = m_iHeight / DEFAULT_TILE_SIZE;
-
-	m_iAllTileCount = m_iTileCountH * m_iTileCountW;
-
-	// Tile 을 관리할 Grid
-	const int gridCount = m_GridCount[0] * m_GridCount[1];
-	m_vecGrids.resize(gridCount);
-	for (int i = 0; i < gridCount; i++)
-	{
-		m_vecGrids[i] = std::make_unique<CGrid>();
-		m_vecGrids[i]->Init(i, this);
-	}
-
-	// MainWorld Tile 로 나누기
-	m_vecTiles.resize(m_iAllTileCount);
-
-	for (int H = 0; H < m_iTileCountH; H++)
-	{
-		for (int W = 0; W < m_iTileCountW; W++)
-		{
-			int tileID = H * m_iTileCountW + W;
-			m_vecTiles[tileID] = std::make_unique<CTile>();
-			m_vecTiles[tileID]->Init(this, { W,H });
-
-			// Tile의 X/Y 위치로 관리 Grid를 구하고 행 우선 ID로 변환한다.
-			const int gridX = (W * m_GridCount[0]) / m_iTileCountW;
-			const int gridY = (H * m_GridCount[1]) / m_iTileCountH;
-			const int GridID = gridY * m_GridCount[0] + gridX;
-			m_vecGrids[GridID]->OnRegisterTile(m_vecTiles[tileID].get());
-		}
-	}
+	InitGrids(1024, 1024, 4, 4);
 
 	m_vecThreadRunGrids.resize(MAX_MAINWORLD_THREAD_COUNT);
 
@@ -89,68 +57,6 @@ unsigned __stdcall CMainWorld::WorkerThread(void* arg)
 	return 0;
 }
 
-void CMainWorld::OnEnterZone(CPlayer* pPlayer)
-{
-	if (pPlayer == nullptr)
-		return;
-
-	st_Vector3F spawnPos = GetSpawnPos();
-	if (spawnPos == st_Vector3F{ 0, 0, 0 })
-	{
-		g_LogGame.ELog("ERROR SpawnPoint 0 0 0, Temp Pos 32 0 32");
-		spawnPos = st_Vector3F{ 32, 0, 32 };
-	}
-	pPlayer->StopMovement();
-	pPlayer->SetPosition(spawnPos);
-
-	CTile* pTile = GetTile(pPlayer->GetPosition());
-	if (pTile == nullptr)
-	{
-		g_LogGame.ELog("ERROR Enter Main World Invalid Position");
-		return;
-	}
-
-	int GridID = pTile->GetManagementGrid();
-
-	if (!IsValidGridID(GridID))
-	{
-		g_LogGame.ELog("ERROR Enter Main World");
-		return;
-	}
-	CGrid* pCGrid = GetGrid(GridID);
-	// 최초 TilePos는 Grid 등록 과정에서 확정되므로 위치로 계산한 Grid에 Spawn을 위임한다.
-	pCGrid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_SPAWN, pPlayer);
-	
-	//g_LogGame.ILog("Enter %s World Channel : %d, ID : %d, Proc : %d ", m_strName.c_str(), GetChannel(), GetZoneID(), GetProcID());
-}
-
-void CMainWorld::OnLeaveZone(CPlayer* pPlayer)
-{
-	if (pPlayer == nullptr)
-		return;
-
-	// 위치 변경 중에도 실제 소유 Grid가 제거하도록 저장된 GridID를 우선 사용한다.
-	int GridID = pPlayer->GetGridID();
-	if (!IsValidGridID(GridID))
-	{
-		CTile* pOwnedTile = GetTile(pPlayer->GetTilePos());
-		if (pOwnedTile != nullptr)
-			GridID = pOwnedTile->GetManagementGrid();
-	}
-
-	if (!IsValidGridID(GridID))
-	{
-		g_LogGame.ELog("ERROR Leave Main World Invalid Grid");
-		return;
-	}
-
-	CGrid* pCGrid = GetGrid(GridID);
-	pCGrid->EnqueueEntityJob(
-		EGRID_MSG_TYPE::GRID_MSG_LEAVE, pPlayer, GridID, pPlayer->GetTilePos());
-
-	//g_LogGame.ILog("Leave %s World Channel : %d, ID : %d, Proc : %d ", m_strName.c_str(), GetChannel(), GetZoneID(), GetProcID());
-}
-
 void CMainWorld::MessageRouting(std::vector<PROC_MSG>& vec)
 {	
 	int Loop = static_cast<int>(vec.size());
@@ -171,92 +77,6 @@ void CMainWorld::MessageRouting(std::vector<PROC_MSG>& vec)
 		pGrid->EnqueueProcJob(vec[i]);
 	}
 	
-}
-
-bool CMainWorld::Teleport(CPlayer* pPlayer, st_Vector3F pos)
-{
-	// 추후 Teleport 관련 조건 체크
-	if (0)
-	{
-		g_LogGame.ELog("ERROR Teleport");
-		return false;
-	}
-
-	CTile* pNewTile = GetTile(pos);
-
-	if (pNewTile == nullptr)
-		return false;
-
-	g_LogGame.DLog("REQ Teleport Pos [%f, %f, %f]  NewTile [%d, %d]", pos.X, pos.Y, pos.Z, pNewTile->GetCoord().X, pNewTile->GetCoord().Z);
-
-	CGrid* pCurGrid = GetGrid(pPlayer->GetGridID());
-	CGrid* pNewGrid = GetGrid(pNewTile->GetManagementGrid());
-	if (pCurGrid == nullptr || pNewGrid == nullptr)
-		return false;
-
-	int sourceGridID = pCurGrid->GetID();
-	COORDINATE sourceTile = pPlayer->GetTilePos();
-	st_Vector3F sourcePosition = pPlayer->GetPosition();
-	pPlayer->MoveStop(sourcePosition);
-	pPlayer->BeginGridTransfer(pNewGrid->GetID());
-
-	// 대상 Grid 등록 완료 전에는 성공 응답을 보내지 않는다.
-	if (!pCurGrid->RemoveForTeleport(pPlayer))
-	{
-		pPlayer->CompleteGridTransfer();
-		return false;
-	}
-
-	pPlayer->SetPosition(pos);
-	pNewGrid->EnqueueEntityJob(
-		EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer, sourceGridID, sourceTile, sourcePosition);
-
-	return true;
-}
-
-bool CMainWorld::PushMoveVector(CEntity* pEntity)
-{
-	CGrid* pCurGrid = GetGrid(pEntity->GetGridID());
-	
-	if (pCurGrid == nullptr)
-		return false;
-
-	if (!pCurGrid->AddMoveVector(pEntity))
-		return false;
-	
-	g_LogGame.DLog("Push MoveVector EntityID : %d, GridID : %d", pEntity->GetID(), pEntity->GetGridID());
-	return true;
-}
-
-void CMainWorld::PopMoveVector(CEntity* pEntity)
-{
-	CGrid* pCurGrid = GetGrid(pEntity->GetGridID());
-
-	if (pCurGrid == nullptr)
-		return;
-
-	pCurGrid->RemoveMoveVector(pEntity);
-
-	g_LogGame.DLog("Pop MoveVector EntityID : %d, GridID : %d", pEntity->GetID(), pEntity->GetGridID());
-}
-
-void CMainWorld::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
-{
-	// 해당 Player 에게 해당 Grid 에 있는 Player 들의 정보 보내기
-	for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-	{
-		for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-		{
-			CTile* pAOITile = GetTile({ pivot.X + x, pivot.Z + z });
-			if (pAOITile == nullptr)
-				continue;
-
-			if (pAOITile->GetActiveCount() == 0)
-				continue;
-
-			pAOITile->EnqueueBroadCast(pPlayer, pPacket);
-		}
-	}
 }
 
 bool CMainWorld::SendZoneInfo(CPlayer* pPlayer)
@@ -328,37 +148,5 @@ void CMainWorld::Start()
 		params[i].ptr = this;
 		m_vecThreads[i] = ((HANDLE)_beginthreadex(NULL, 0, WorkerThread, &params[i], 0, NULL));
 	}
-}
-
-COORDINATE CMainWorld::CalCoord(st_Vector3F pos)
-{
-	return { static_cast<int>(pos.X) / DEFAULT_TILE_SIZE, static_cast<int>(pos.Z) / DEFAULT_TILE_SIZE };
-}
-
-CTile* CMainWorld::GetTile(st_Vector3F pos)
-{
-	// 월드 최대 좌표는 마지막 Tile의 다음 경계이므로 범위에서 제외한다.
-	if (pos.X < 0 || pos.X >= m_iWidth || pos.Z < 0 || pos.Z >= m_iHeight)
-		return nullptr;
-
-	COORDINATE coord = {static_cast<int>(pos.X) / DEFAULT_TILE_SIZE, static_cast<int>(pos.Z) / DEFAULT_TILE_SIZE };
-
-	return m_vecTiles[coord.Z * m_iTileCountW + coord.X].get();
-}
-
-CTile* CMainWorld::GetTile(const COORDINATE& coord)
-{
-	if (coord.Z < 0 || coord.Z >= m_iTileCountH || coord.X < 0 || coord.X >= m_iTileCountW)
-		return nullptr;
-
-	return m_vecTiles[coord.Z * m_iTileCountW + coord.X].get();
-}
-
-CGrid* CMainWorld::GetGrid(int id)
-{
-	if (!IsValidGridID(id))
-		return nullptr;
-
-	return m_vecGrids[id].get();
 }
 

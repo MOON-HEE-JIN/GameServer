@@ -187,6 +187,15 @@ void CProcWorker::Proc()
             pPlayer->SendPacket(res);
             continue;
         }
+        CZoneBasic* zone = g_ZoneManager.GetZone(pPlayer->GetChannel(), pPlayer->GetZoneID());
+        if (!zone || zone->GetProcID() != m_ProcID)
+            continue;
+        if (zone->HasGrids())
+        {
+            if (CGrid* grid = zone->GetGrid(pPlayer->GetRoutingGridID()))
+                grid->EnqueueProcJob(job);
+            continue;
+        }
         m_pPacketProc->DO_GAME_Proc(job.type, pPlayer, job.packet);
     }
 }

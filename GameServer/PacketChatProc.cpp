@@ -1,22 +1,9 @@
 ﻿#include "PacketChatProc.h"
-
-int PacketChatProc::DO_CHAT_GROUP(CSession* pTarget, CPacket& pReqPacket)
-{
-    return 0;
-}
+#include "./NetWork/CNetChatServer.h"
 
 int PacketChatProc::DO_CHAT_HEARTBEAT(CSession* pTarget, CPacket& pReqPacket)
 {
-    return 0;
-}
-
-int PacketChatProc::DO_CHAT_NORMAL(CSession* pTarget, CPacket& pReqPacket)
-{
-    return 0;
-}
-
-int PacketChatProc::DO_CHAT_WHISPER(CSession* pTarget, CPacket& pReqPacket)
-{
+    g_ChatNet.UpdateHeartBeat();
     return 0;
 }
 

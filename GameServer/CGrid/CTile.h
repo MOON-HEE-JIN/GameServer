@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-class CZoneBasic;
+class CGridZone;
 
 struct st_TileJob
 {
@@ -32,7 +32,7 @@ public:
 	~CTile() {};
 
 private:
-	CZoneBasic* m_parent;
+	CGridZone* m_parent;
 
 	std::atomic<int> m_iActive;
 	int m_iManagementID;
@@ -64,7 +64,7 @@ private:
 	void Broadcast(CPacket* pPacket, CEntity* pEntity, uint64_t recipientGeneration);
 
 public:
-	void Init(CZoneBasic* parent, COORDINATE coord);
+	void Init(CGridZone* parent, COORDINATE coord);
 
 	void EnqueueJob(int type, CEntity* pEntity);
 	void EnqueueBroadCast(CEntity* pEntity, CPacket* Packet);

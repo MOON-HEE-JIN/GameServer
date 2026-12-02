@@ -10,7 +10,7 @@
 
 #include "../MemoryManager/CLockFreeQueue_FromGPT.h"
 #include "../NetWork/NetWorkDefine.h"
-#include "../Zone/CZoneBasic.h"
+#include "../Zone/CGridZone.h"
 
 #define MAX_MAINWORLD_THREAD_COUNT 4
 
@@ -20,7 +20,7 @@ struct st_ThreadParam
 	void* ptr;
 };
 
-class CMainWorld : public CZoneBasic
+class CMainWorld : public CGridZone
 {
 public:
 	CMainWorld(int channel, int zoneid, int procid, int maxnum);

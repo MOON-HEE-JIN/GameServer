@@ -2,10 +2,10 @@
 #include <vector>
 #include <unordered_map>
 
-#include "../Zone/CZoneBasic.h"
+#include "../Zone/CGridZone.h"
 #include "../Zone/ZoneDefines.h"
 
-class CInstanceZone : public CZoneBasic
+class CInstanceZone : public CGridZone
 {
 public:
 	CInstanceZone(int channel, int ZoneID, int ProcID, int Maximum);

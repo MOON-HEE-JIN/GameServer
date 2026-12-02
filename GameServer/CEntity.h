@@ -27,7 +27,7 @@ protected:
 
 	int m_iChannel;
 	std::atomic<int> m_OwnerZone;						// 처리 Zone 에 대한 id
-	eZONESTATUS m_eZoneStatus;							// 현재 Zone 에 서 의 상태
+	std::atomic<eZONESTATUS> m_eZoneStatus; // Login Proc와 Game Grid가 입장 완료 상태를 공유한다.							// 현재 Zone 에 서 의 상태
 	float m_fMoveSpeed = 5.0f;
 	
 	// 실제 Grid 등록 상태와 전환 중 패킷 목적지를 분리한다.

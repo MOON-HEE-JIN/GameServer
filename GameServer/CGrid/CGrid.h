@@ -8,6 +8,7 @@
 #include <deque>
 
 class CZoneBasic;
+class CGridZone;
 class CTile;
 class CPlayer;
 
@@ -36,7 +37,7 @@ private:
 		COORDINATE SourceTile;
 	};
 
-	CZoneBasic* m_parent;
+	CGridZone* m_parent;
 
 	int m_iID;
 	int m_iRunID;
@@ -75,7 +76,7 @@ private:
 	bool RemovePlayer(CEntity* pEntity);
 
 public:
-	void Init(int id, CZoneBasic* pParent);
+	void Init(int id, CGridZone* pParent);
 	void OnRegisterTile(CTile* pTile);
 
 	int GetRunID() { return m_iRunID; }

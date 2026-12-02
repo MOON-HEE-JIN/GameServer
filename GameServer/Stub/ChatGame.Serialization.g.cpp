@@ -5,21 +5,6 @@
 namespace Rpc::ChatGame
 {
 
-int Serialization (char* buffer, st_CTS_GROUP& value)
-{
-	int hSize = 0;
-	st_Header header;
-	int iSize = sizeof(st_Header);
-	memcpy(buffer + iSize, &value.group_ID, sizeof(value.group_ID));
-	iSize += sizeof(value.group_ID);
-	iSize += Serialization(buffer + iSize, value.msg);
-
-	header.type = CHAT::GROUP;
-	header.size = iSize - sizeof(st_Header);
-	memcpy(buffer, &header, sizeof(st_Header));
-	return iSize;
-}
-
 int Serialization (char* buffer, st_CTS_HearBeat& value)
 {
 	int hSize = 0;
@@ -34,34 +19,6 @@ int Serialization (char* buffer, st_CTS_HearBeat& value)
 	return iSize;
 }
 
-int Serialization (char* buffer, st_CTS_NORMAL& value)
-{
-	int hSize = 0;
-	st_Header header;
-	int iSize = sizeof(st_Header);
-	iSize += Serialization(buffer + iSize, value.msg);
-
-	header.type = CHAT::NORMAL;
-	header.size = iSize - sizeof(st_Header);
-	memcpy(buffer, &header, sizeof(st_Header));
-	return iSize;
-}
-
-int Serialization (char* buffer, st_CTS_WHISPER& value)
-{
-	int hSize = 0;
-	st_Header header;
-	int iSize = sizeof(st_Header);
-	memcpy(buffer + iSize, &value.whisper_ID, sizeof(value.whisper_ID));
-	iSize += sizeof(value.whisper_ID);
-	iSize += Serialization(buffer + iSize, value.msg);
-
-	header.type = CHAT::WHISPER;
-	header.size = iSize - sizeof(st_Header);
-	memcpy(buffer, &header, sizeof(st_Header));
-	return iSize;
-}
-
 int Serialization (char* buffer, st_Message& value)
 {
 	int iSize = 0;
@@ -69,21 +26,6 @@ int Serialization (char* buffer, st_Message& value)
 	iSize += sizeof(value.length);
 	memcpy(buffer + iSize, value.comment.c_str() , value.comment.length());
 	iSize += value.comment.length();
-	return iSize;
-}
-
-int Serialization (char* buffer, st_STC_GROUP& value)
-{
-	int hSize = 0;
-	st_Header header;
-	int iSize = sizeof(st_Header);
-	memcpy(buffer + iSize, &value.group_ID, sizeof(value.group_ID));
-	iSize += sizeof(value.group_ID);
-	iSize += Serialization(buffer + iSize, value.msg);
-
-	header.type = CHAT::GROUP;
-	header.size = iSize - sizeof(st_Header);
-	memcpy(buffer, &header, sizeof(st_Header));
 	return iSize;
 }
 
@@ -101,40 +43,23 @@ int Serialization (char* buffer, st_STC_HearBeat& value)
 	return iSize;
 }
 
-int Serialization (char* buffer, st_STC_NORMAL& value)
+int Serialization (char* buffer, st_STC_Notify_Location& value)
 {
 	int hSize = 0;
 	st_Header header;
 	int iSize = sizeof(st_Header);
-	iSize += Serialization(buffer + iSize, value.msg);
+	memcpy(buffer + iSize, &value.channel, sizeof(value.channel));
+	iSize += sizeof(value.channel);
+	memcpy(buffer + iSize, &value.zone, sizeof(value.zone));
+	iSize += sizeof(value.zone);
+	memcpy(buffer + iSize, &value.grid, sizeof(value.grid));
+	iSize += sizeof(value.grid);
+	memcpy(buffer + iSize, &value.uniqueId, sizeof(value.uniqueId));
+	iSize += sizeof(value.uniqueId);
 
-	header.type = CHAT::NORMAL;
+	header.type = CHAT::NOTIFY_LOCATION;
 	header.size = iSize - sizeof(st_Header);
 	memcpy(buffer, &header, sizeof(st_Header));
-	return iSize;
-}
-
-int Serialization (char* buffer, st_STC_WHISPER& value)
-{
-	int hSize = 0;
-	st_Header header;
-	int iSize = sizeof(st_Header);
-	memcpy(buffer + iSize, &value.whisper_ID, sizeof(value.whisper_ID));
-	iSize += sizeof(value.whisper_ID);
-	iSize += Serialization(buffer + iSize, value.msg);
-
-	header.type = CHAT::WHISPER;
-	header.size = iSize - sizeof(st_Header);
-	memcpy(buffer, &header, sizeof(st_Header));
-	return iSize;
-}
-
-int UnSerialization (char* buffer, st_CTS_GROUP& value)
-{
-	int iSize = 0;
-	memcpy(&value.group_ID, buffer + iSize, sizeof(value.group_ID));
-	iSize += sizeof(value.group_ID);
-	iSize += UnSerialization(buffer + iSize, value.msg);
 	return iSize;
 }
 
@@ -143,22 +68,6 @@ int UnSerialization (char* buffer, st_CTS_HearBeat& value)
 	int iSize = 0;
 	memcpy(&value.time, buffer + iSize, sizeof(value.time));
 	iSize += sizeof(value.time);
-	return iSize;
-}
-
-int UnSerialization (char* buffer, st_CTS_NORMAL& value)
-{
-	int iSize = 0;
-	iSize += UnSerialization(buffer + iSize, value.msg);
-	return iSize;
-}
-
-int UnSerialization (char* buffer, st_CTS_WHISPER& value)
-{
-	int iSize = 0;
-	memcpy(&value.whisper_ID, buffer + iSize, sizeof(value.whisper_ID));
-	iSize += sizeof(value.whisper_ID);
-	iSize += UnSerialization(buffer + iSize, value.msg);
 	return iSize;
 }
 
@@ -172,15 +81,6 @@ int UnSerialization (char* buffer, st_Message& value)
 	return iSize;
 }
 
-int UnSerialization (char* buffer, st_STC_GROUP& value)
-{
-	int iSize = 0;
-	memcpy(&value.group_ID, buffer + iSize, sizeof(value.group_ID));
-	iSize += sizeof(value.group_ID);
-	iSize += UnSerialization(buffer + iSize, value.msg);
-	return iSize;
-}
-
 int UnSerialization (char* buffer, st_STC_HearBeat& value)
 {
 	int iSize = 0;
@@ -189,19 +89,17 @@ int UnSerialization (char* buffer, st_STC_HearBeat& value)
 	return iSize;
 }
 
-int UnSerialization (char* buffer, st_STC_NORMAL& value)
+int UnSerialization (char* buffer, st_STC_Notify_Location& value)
 {
 	int iSize = 0;
-	iSize += UnSerialization(buffer + iSize, value.msg);
-	return iSize;
-}
-
-int UnSerialization (char* buffer, st_STC_WHISPER& value)
-{
-	int iSize = 0;
-	memcpy(&value.whisper_ID, buffer + iSize, sizeof(value.whisper_ID));
-	iSize += sizeof(value.whisper_ID);
-	iSize += UnSerialization(buffer + iSize, value.msg);
+	memcpy(&value.channel, buffer + iSize, sizeof(value.channel));
+	iSize += sizeof(value.channel);
+	memcpy(&value.zone, buffer + iSize, sizeof(value.zone));
+	iSize += sizeof(value.zone);
+	memcpy(&value.grid, buffer + iSize, sizeof(value.grid));
+	iSize += sizeof(value.grid);
+	memcpy(&value.uniqueId, buffer + iSize, sizeof(value.uniqueId));
+	iSize += sizeof(value.uniqueId);
 	return iSize;
 }
 

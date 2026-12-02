@@ -129,6 +129,9 @@
     <ClCompile Include="Zone\CZoneBasic.cpp">
       <Filter>소스 파일\Zone</Filter>
     </ClCompile>
+    <ClCompile Include="Zone\CGridZone.cpp">
+      <Filter>소스 파일\Zone</Filter>
+    </ClCompile>
     <ClCompile Include="Http\CHttpApiClient.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
@@ -267,6 +270,9 @@
       <Filter>소스 파일\CUtill</Filter>
     </ClInclude>
     <ClInclude Include="Zone\CZoneBasic.h">
+      <Filter>소스 파일\Zone</Filter>
+    </ClInclude>
+    <ClInclude Include="Zone\CGridZone.h">
       <Filter>소스 파일\Zone</Filter>
     </ClInclude>
     <ClInclude Include="Http\CHttpApiClient.h">

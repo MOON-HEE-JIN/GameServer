@@ -1,7 +1,7 @@
 #include "CInstanceZone.h"
 
 CInstanceZone::CInstanceZone(int channel, int zoneID, int procID, int maximum)
-	: CZoneBasic(channel, zoneID, procID, maximum)
+	: CGridZone(channel, zoneID, procID, maximum)
 {
 	InitGrids(512, 512, 2, 2);
 	m_stSpawnPos = { 32, 0, 32 };

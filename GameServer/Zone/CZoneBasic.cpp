@@ -1,13 +1,14 @@
 ﻿#include "CZoneBasic.h"
 
 #include "../NetWork/CNetServer.h"
+
 #include "../ZoneManager/CZoneManager.h"
 #include "../Log/CLog.h"
 #include "../Stub/GameClient.EnumDef.g.h"
 
+
 using namespace Rpc::GameClient;
 
-static constexpr int DEFAULT_TILE_SIZE = 64;
 
 namespace
 {
@@ -42,12 +43,6 @@ CZoneBasic::~CZoneBasic()
 {
 }
 
-void CZoneBasic::Init(int type, int width, int height)
-{
-	m_iWidth = width;
-	m_iHeight = height;
-}
-
 void CZoneBasic::ChangeZoneProcess()
 {
 	ZONE_CHANGE_JOB job;
@@ -66,7 +61,8 @@ void CZoneBasic::ChangeZoneProcess()
 			{
 				RollbackPush();
 			}
-			else if ((job.type == eZONESTATUS::ENTER && job.ack) ||
+			// 예약 실패 응답은 목적지 인원을 증가시키지 않았으므로 취소 대상에서 제외한다.
+			else if ((job.type == eZONESTATUS::ENTER && job.ack && job.ret) ||
 				job.type == eZONESTATUS::LEAVE)
 			{
 				CZoneBasic* pToZone = g_ZoneManager.GetZone(job.toID, job.toZone);
@@ -85,7 +81,7 @@ void CZoneBasic::ChangeZoneProcess()
 			break;
 		case LOGIN:
 		{
-			if (!EnterZone(pPlayer))
+			if (EnterZone(pPlayer) != TransferResult::Completed)
 			{
 				RollbackPush();
 				g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
@@ -161,7 +157,8 @@ void CZoneBasic::ChangeZoneProcess()
 					break;
 				}
 
-				if (!EnterZone(pPlayer))
+				TransferResult entered = EnterZone(pPlayer);
+				if (entered == TransferResult::Failed)
 				{
 					RollbackPush();
 					g_LogServer.ELog("Zone enter failed after source leave. Player:%d To:%d/%d",
@@ -171,7 +168,7 @@ void CZoneBasic::ChangeZoneProcess()
 				}
 
 				// MainWorld는 Grid/Tile 등록이 끝난 뒤 성공 응답과 STABLE 상태를 공개한다.
-				if (!HasGrids())
+				if (entered == TransferResult::Completed)
 				{
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
 					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_ERROR,
@@ -181,9 +178,11 @@ void CZoneBasic::ChangeZoneProcess()
 			else
 			{
 				CZoneBasic* destination = g_ZoneManager.GetZone(job.toID, job.toZone);
-				bool bRet = destination && LeaveForTransfer(pPlayer, destination);
-				if (bRet && HasGrids())
-					break; // The owning Grid acknowledges after removing both memberships.
+				// 기존 Grid 유무 재검사 대신 실제 퇴장 결과로 ack를 보낼 주체를 결정한다.
+				TransferResult result = destination ? LeaveForTransfer(pPlayer, destination) : TransferResult::Failed;
+				if (result == TransferResult::PendingGrid)
+					break;
+				bool bRet = result == TransferResult::Completed;
 				req.ack = true;
 				req.ret = bRet;
 				// To Zone 에게 Leave 완료를 보낸다
@@ -196,7 +195,7 @@ void CZoneBasic::ChangeZoneProcess()
 					bool restored = !bRet;
 					if (bRet && TryPush(pPlayer))
 					{
-						restored = EnterZone(pPlayer);
+						restored = EnterZone(pPlayer) == TransferResult::Completed;
 						if (!restored)
 							RollbackPush();
 					}
@@ -255,12 +254,9 @@ void CZoneBasic::Process()
 {
 }
 
-bool CZoneBasic::EnterZone(CPlayer* pPlayer)
+bool CZoneBasic::RegisterPlayer(CPlayer* pPlayer)
 {
-	if (pPlayer == nullptr)
-		return false;
-
-	if (!m_vecEntitys.AddEntity(pPlayer))
+	if (!pPlayer || !m_vecEntitys.AddEntity(pPlayer))
 		return false;
 
 	if (!TryChangeZone(pPlayer->GetSessionHandle(), GetProcID()))
@@ -272,40 +268,34 @@ bool CZoneBasic::EnterZone(CPlayer* pPlayer)
 	pPlayer->SetZoneID(GetChannel(), GetZoneID());
 	pPlayer->SetZone(this);
 
-	OnEnterZone(pPlayer);
+	return true;
+}
+
+CZoneBasic::TransferResult CZoneBasic::EnterZone(CPlayer* pPlayer)
+{
+	return RegisterPlayer(pPlayer) ? TransferResult::Completed : TransferResult::Failed;
+}
+
+bool CZoneBasic::UnregisterPlayer(CPlayer* player)
+{
+	if (!m_vecEntitys.RemoveEntity(player))
+		return false;
+	if (!SubCount())
+		g_LogServer.ELog("Zone count underflow. Channel:%d Zone:%d", GetChannel(), GetZoneID());
 	return true;
 }
 
 bool CZoneBasic::LeaveZone(CPlayer* pPlayer)
 {
-	return LeaveForTransfer(pPlayer, nullptr);
+	return LeaveForTransfer(pPlayer, nullptr) != TransferResult::Failed;
 }
 
-bool CZoneBasic::LeaveForTransfer(CPlayer* player, CZoneBasic* destination)
+CZoneBasic::TransferResult CZoneBasic::LeaveForTransfer(CPlayer* player, CZoneBasic* destination)
 {
-	if (!player)
-		return false;
-
-	CGrid* grid = GetGrid(player->GetRoutingGridID());
-	if (HasGrids() && !grid)
-	{
-		// A disconnect can reach the zone while the spawn job is still queued.
-		CTile* tile = GetTile(player->GetPosition());
-		if (tile)
-			grid = GetGrid(tile->GetManagementGrid());
-	}
-	if (HasGrids() && destination && !grid)
-		return false;
-	if (!m_vecEntitys.RemoveEntity(player))
-		return false;
-	if (!SubCount())
-		g_LogServer.ELog("Zone count underflow. Channel:%d Zone:%d", GetChannel(), GetZoneID());
-
-	if (grid)
-		grid->EnqueueLeave(player, destination);
-	else if (!HasGrids())
-		player->MoveStop(player->GetPosition());
-	return true;
+	if (!player || !UnregisterPlayer(player))
+		return TransferResult::Failed;
+	player->MoveStop(player->GetPosition());
+	return TransferResult::Completed;
 }
 
 bool CZoneBasic::Enqueue(ZONE_CHANGE_JOB& job)
@@ -341,11 +331,6 @@ bool CZoneBasic::TryEnterZone()
 
 void CZoneBasic::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
 {
-	if (HasGrids())
-	{
-		BroadcastTiles(pPacket, pivot, pPlayer);
-		return;
-	}
 	int nLoop = m_vecEntitys.GetSize();
 	const std::vector<CEntity*>& m_vecPlayers = m_vecEntitys.GetVector();
 	for (int i = 0; i < nLoop; i++)
@@ -359,188 +344,4 @@ void CZoneBasic::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
 
 		pSendPlayer->SendPacket(pPacket);
 	}
-}
-
-void CZoneBasic::InitGrids(int width, int height, int gridColumns, int gridRows)
-{
-	m_iWidth = width;
-	m_iHeight = height;
-
-	m_iTileCountW = m_iWidth / DEFAULT_TILE_SIZE;
-	m_iTileCountH = m_iHeight / DEFAULT_TILE_SIZE;
-
-	const int tileCount = m_iTileCountH * m_iTileCountW;
-
-	// Tile 을 관리할 Grid
-	const int gridCount = gridColumns * gridRows;
-	m_vecGrids.resize(gridCount);
-	for (int i = 0; i < gridCount; i++)
-	{
-		m_vecGrids[i] = std::make_unique<CGrid>();
-		m_vecGrids[i]->Init(i, this);
-	}
-
-	// Grid : Tile 배정
-	m_vecTiles.resize(tileCount);
-
-	for (int H = 0; H < m_iTileCountH; H++)
-	{
-		for (int W = 0; W < m_iTileCountW; W++)
-		{
-			int tileID = H * m_iTileCountW + W;
-			m_vecTiles[tileID] = std::make_unique<CTile>();
-			m_vecTiles[tileID]->Init(this, { W,H });
-
-			// Tile의 X/Y 위치로 관리 Grid를 구하고 행 우선 ID로 변환한다.
-			const int gridX = (W * gridColumns) / m_iTileCountW;
-			const int gridY = (H * gridRows) / m_iTileCountH;
-			const int GridID = gridY * gridColumns + gridX;
-			m_vecGrids[GridID]->OnRegisterTile(m_vecTiles[tileID].get());
-		}
-	}
-}
-
-void CZoneBasic::OnEnterZone(CPlayer* pPlayer)
-{
-	if (!HasGrids() || pPlayer == nullptr)
-		return;
-
-	st_Vector3F spawnPos = GetSpawnPos();
-	if (spawnPos == st_Vector3F{ 0, 0, 0 })
-	{
-		g_LogGame.ELog("ERROR SpawnPoint 0 0 0, Temp Pos 32 0 32");
-		spawnPos = st_Vector3F{ 32, 0, 32 };
-	}
-	pPlayer->StopMovement();
-	pPlayer->SetPosition(spawnPos);
-
-	CTile* pTile = GetTile(pPlayer->GetPosition());
-	if (pTile == nullptr)
-	{
-		g_LogGame.ELog("ERROR Enter Zone Invalid Position");
-		return;
-	}
-
-	int GridID = pTile->GetManagementGrid();
-
-	if (!IsValidGridID(GridID))
-	{
-		g_LogGame.ELog("ERROR Enter Zone");
-		return;
-	}
-	CGrid* pCGrid = GetGrid(GridID);
-	// 최초 TilePos는 Grid 등록 과정에서 확정되므로 위치로 계산한 Grid에 Spawn을 위임한다.
-	pCGrid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_SPAWN, pPlayer);
-}
-
-bool CZoneBasic::Teleport(CPlayer* pPlayer, st_Vector3F pos)
-{
-	if (!HasGrids())
-		return true;
-
-	CTile* pNewTile = GetTile(pos);
-
-	if (pNewTile == nullptr)
-		return false;
-
-	g_LogGame.DLog("REQ Teleport Pos [%f, %f, %f]  NewTile [%d, %d]", pos.X, pos.Y, pos.Z, pNewTile->GetCoord().X, pNewTile->GetCoord().Z);
-
-	CGrid* pCurGrid = GetGrid(pPlayer->GetGridID());
-	CGrid* pNewGrid = GetGrid(pNewTile->GetManagementGrid());
-	if (pCurGrid == nullptr || pNewGrid == nullptr)
-		return false;
-
-	int sourceGridID = pCurGrid->GetID();
-	COORDINATE sourceTile = pPlayer->GetTilePos();
-	st_Vector3F sourcePosition = pPlayer->GetPosition();
-	pPlayer->MoveStop(sourcePosition);
-	pPlayer->BeginGridTransfer(pNewGrid->GetID());
-
-	// 대상 Grid 등록 완료 전에는 성공 응답을 보내지 않는다.
-	if (!pCurGrid->RemoveForTeleport(pPlayer))
-	{
-		pPlayer->CompleteGridTransfer();
-		return false;
-	}
-
-	pPlayer->SetPosition(pos);
-	pNewGrid->EnqueueEntityJob(
-		EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer, sourceGridID, sourceTile, sourcePosition);
-
-	return true;
-}
-
-bool CZoneBasic::PushMoveVector(CEntity* pEntity)
-{
-	CGrid* pCurGrid = GetGrid(pEntity->GetGridID());
-
-	if (pCurGrid == nullptr)
-		return false;
-
-	if (!pCurGrid->AddMoveVector(pEntity))
-		return false;
-
-	//g_LogGame.DLog("Push MoveVector EntityID : %d, GridID : %d", pEntity->GetID(), pEntity->GetGridID());
-	return true;
-}
-
-void CZoneBasic::PopMoveVector(CEntity* pEntity)
-{
-	CGrid* pCurGrid = GetGrid(pEntity->GetGridID());
-
-	if (pCurGrid == nullptr)
-		return;
-
-	pCurGrid->RemoveMoveVector(pEntity);
-
-	//g_LogGame.DLog("Pop MoveVector EntityID : %d, GridID : %d", pEntity->GetID(), pEntity->GetGridID());
-}
-
-void CZoneBasic::BroadcastTiles(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
-{
-	// 해당 Player 에게 해당 Grid 에 있는 Player 들의 정보 보내기
-	for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-	{
-		for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-		{
-			CTile* pAOITile = GetTile({ pivot.X + x, pivot.Z + z });
-			if (pAOITile == nullptr)
-				continue;
-
-			if (pAOITile->GetActiveCount() == 0)
-				continue;
-
-			pAOITile->EnqueueBroadCast(pPlayer, pPacket);
-		}
-	}
-}
-
-COORDINATE CZoneBasic::CalCoord(st_Vector3F pos)
-{
-	return { static_cast<int>(pos.X) / DEFAULT_TILE_SIZE, static_cast<int>(pos.Z) / DEFAULT_TILE_SIZE };
-}
-
-CTile* CZoneBasic::GetTile(st_Vector3F pos)
-{
-	// 월드 최대 좌표는 마지막 Tile의 다음 경계이므로 범위에서 제외한다.
-	if (pos.X < 0 || pos.X >= m_iWidth || pos.Z < 0 || pos.Z >= m_iHeight)
-		return nullptr;
-
-	return GetTile(CalCoord(pos));
-}
-
-CTile* CZoneBasic::GetTile(const COORDINATE& coord)
-{
-	if (coord.Z < 0 || coord.Z >= m_iTileCountH || coord.X < 0 || coord.X >= m_iTileCountW)
-		return nullptr;
-
-	return m_vecTiles[coord.Z * m_iTileCountW + coord.X].get();
-}
-
-CGrid* CZoneBasic::GetGrid(int id)
-{
-	if (!IsValidGridID(id))
-		return nullptr;
-
-	return m_vecGrids[id].get();
 }

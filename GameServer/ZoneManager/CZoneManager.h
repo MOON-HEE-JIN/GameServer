@@ -31,7 +31,6 @@ public :
 	void InsertZoneIDX(const st_IDX& idx) { m_mapZoneIDX[idx.ZoneId] = idx; }
 
 public:
-	int GetProcID(int Channel, int Zone);
 	int GetMaxZoneCnt(){ return m_maxZoneCnt; }
 	
 	bool ReqEnterLoginZone(CPlayer* pPlayer);
@@ -41,7 +40,6 @@ public:
 
 	bool IsValidZoneID(int zoneid) const;
 	bool IsValidChannelZone(int Channel, int ZoneID);
-	bool IsEqualProcZoneID(int fromChannel, int from, int toChannel, int to);
 
 	bool LeaveZone(CPlayer* pPlayer);
 

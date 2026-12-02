@@ -15,7 +15,7 @@ int Serialization (char* buffer, st_CTS_AuthCode& value)
 	memcpy(buffer + iSize, &value.token, sizeof(value.token));
 	iSize += sizeof(value.token);
 
-	header.type = GAME::AUTHCODE;
+	header.type = LOGIN::AUTHCODE;
 	header.size = iSize - sizeof(st_Header);
 	memcpy(buffer, &header, sizeof(st_Header));
 	return iSize;
@@ -231,7 +231,7 @@ int Serialization (char* buffer, st_STC_AuthCode& value)
 	memcpy(buffer + iSize, &value.ret, sizeof(value.ret));
 	iSize += sizeof(value.ret);
 
-	header.type = GAME::AUTHCODE;
+	header.type = LOGIN::AUTHCODE;
 	header.size = iSize - sizeof(st_Header);
 	memcpy(buffer, &header, sizeof(st_Header));
 	return iSize;

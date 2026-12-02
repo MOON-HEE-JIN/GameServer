@@ -7,7 +7,6 @@ namespace GAME
  {
 	enum GAME
 	{
-		AUTHCODE,					//login서버 에서 받은 코드값 전달
 		LOOPBACK,					//0
 		CONNECTINFO,					//1
 		CHANGEZONE,					//2
@@ -21,6 +20,14 @@ namespace GAME
 		TELEPORT,					//10
 		OTHERMOVESTART,					//다른 객체 움직임 시작
 		AOI_IN_PLAYERS_MOVE,					//AOI 안에 들어온 Player Move 패킷
+	};
+};
+
+namespace LOGIN 
+ {
+	enum LOGIN
+	{
+		AUTHCODE,					//login서버 에서 받은 코드값 전달
 	};
 };
 

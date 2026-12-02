@@ -2,13 +2,18 @@
 
 #include "../PacketProc.h"
 #include "../NetWork/CNetServer.h"
+#include "../NetWork/CNetChatServer.h"
 #include "../CPlayer.h"
 #include "../Log/CLog.h"
-#include "../Zone/CZoneBasic.h"
+#include "../Zone/CGridZone.h"
 
 #include "../Stub/GameClient.StructDef.g.h"
+#include "../Stub/ChatGame.StructDef.g.h"
+
 #include "../Stub/GameClient.EnumDef.g.h"
+
 static PacketProc proc;
+using namespace Rpc::ChatGame;
 
 CGrid::CGrid()
 {
@@ -459,6 +464,18 @@ bool CGrid::OnEnterGrid(CEntity* pEntity)
 	}
 
 	SendInitAOITile(pTile->GetCoord(), pEntity);
+	
+	if (pEntity->GetEntityType() != eENTITY_TYPE::ENTITY_PLAYER)
+		return true;
+
+	CPlayer* pPlayer = (CPlayer*)pEntity;
+	st_STC_Notify_Location req;
+	req.uniqueId = pPlayer->GetAuth();
+	req.channel = pPlayer->GetChannel();
+	req.zone = pPlayer->GetZoneID();
+	req.grid = pPlayer->GetGridID();
+	
+	g_ChatNet.SendPacket(req);
 	return true;
 }
 
@@ -606,7 +623,7 @@ void CGrid::OnTeleportRollback(CEntity* pEntity, const COORDINATE& sourceTile,
 	}
 }
 
-void CGrid::Init(int id, CZoneBasic* pParent)
+void CGrid::Init(int id, CGridZone* pParent)
 {
 	m_iID = id;
 	m_parent = pParent;

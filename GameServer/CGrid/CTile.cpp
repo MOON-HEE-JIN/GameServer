@@ -3,7 +3,7 @@
 #include <Windows.h>
 #include "../Log/CLog.h"
 #include "../CPlayer.h"
-#include "../Zone/CZoneBasic.h"
+#include "../Zone/CGridZone.h"
 
 using namespace Rpc::GameClient;
 
@@ -57,7 +57,7 @@ void CTile::TileBroadCast()
 	}
 }
 
-void CTile::Init(CZoneBasic* parent, COORDINATE coord)
+void CTile::Init(CGridZone* parent, COORDINATE coord)
 {
 	m_parent = parent;
 	m_Coord = coord;

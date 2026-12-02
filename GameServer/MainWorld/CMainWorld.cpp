@@ -8,7 +8,7 @@
 // 각 Grid(256, 256)는 4 * 4 Tile(64, 64)을 관리한다.
 
 CMainWorld::CMainWorld(int channel, int zoneid, int procid, int maxnum)
-	:CZoneBasic(channel, zoneid, procid, maxnum)
+	:CGridZone(channel, zoneid, procid, maxnum)
 {
 	m_bMainWorld = true;
 	m_hExit = CreateEvent(NULL, TRUE, FALSE, NULL);

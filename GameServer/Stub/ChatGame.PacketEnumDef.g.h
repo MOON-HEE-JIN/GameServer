@@ -8,9 +8,7 @@ namespace CHAT
 	enum CHAT
 	{
 		HEARTBEAT = 100,			//
-		NORMAL,					//
-		WHISPER,					//
-		GROUP,					//
+		NOTIFY_LOCATION,					//
 	};
 };
 

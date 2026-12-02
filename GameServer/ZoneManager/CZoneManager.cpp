@@ -17,29 +17,6 @@ using namespace Rpc::GameClient;
 
 CZoneManager g_ZoneManager;
 
-namespace
-{
-	void SendZoneChangeResult(CPlayer* pPlayer, int ret, int channel, int zone, const st_Vector3F& spawn)
-	{
-		st_STC_ChangeZone packet{};
-		packet.ret = ret;
-		packet.channel = channel;
-		packet.zone = zone;
-		packet.spawn = spawn;
-		pPlayer->SendPacket(packet);
-	}
-
-	bool RestoreZone(CZoneBasic* pZone, CPlayer* pPlayer)
-	{
-		if (pZone == nullptr || !pZone->TryPush(pPlayer))
-			return false;
-		if (pZone->EnterZone(pPlayer))
-			return true;
-		pZone->RollbackPush();
-		return false;
-	}
-}
-
 CZoneManager::CZoneManager()
 {
 	// 해당 생성자는 임시로 작성함 나중에 Zone 에 사용될 Map 완성시 수정해야함
@@ -52,7 +29,6 @@ CZoneManager::CZoneManager()
 	for (int i = 0; i < ProcMainThreadCnt; i++)
 	{
 		CZoneBasic* pMainWorld = new CMainWorld(i, 1, i+1, 10000);
-		pMainWorld->Init(0, 1024, 1024);
 		m_mapZones[1].push_back(pMainWorld);
 		g_LogServer.ILog("Create MainZone channel : %d, ProcQ : %d, Max : %d", i, i + 1, 10000);
 	}
@@ -67,7 +43,7 @@ CZoneManager::CZoneManager()
 		{
 			const int subProcIndex = (channel * 5 + (zone - 2)) % ProcSubThreadCnt;
 			const int procID = ProcLoginThreadCnt + ProcMainThreadCnt + subProcIndex;
-			CZoneBasic* pZone = new CZone(channel, zone, procID, 2000);
+			CZoneBasic* pZone = new CInstanceZone(channel, zone, procID, 2000);
 			m_mapZones[zone].push_back(pZone);
 			g_LogServer.ILog("Create Zone channel : %d, ProcQ : %d, Max : %d", channel, procID, 2000);
 		}
@@ -199,58 +175,21 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 	if (!IsValidChannelZone(preChannel, preZone))
 		return false;
 
-	CZoneBasic* pFromZone = m_mapZones[preZone][preChannel];
+	// 같은 Proc의 존도 작업 큐에서 퇴장 완료 후 입장한다.
 	CZoneBasic* pToZone = m_mapZones[ToZone][Channel];
+	ZONE_CHANGE_JOB job(eZONESTATUS::ENTER, pPlayer
+		, Channel, ToZone
+		, pPlayer->GetChannel(), pPlayer->GetZoneID()
+		, 0, 0);
 
+	pPlayer->SetZoneStatus(eZONESTATUS::LEAVE);
 
-	// 같은 Proc 에서 관리한다면
-	// ReqEnterZone() 은 PacketProc 에서 ZoneChangeJobProcess() 와 같은 Thread 에서 실행
-	// m_queue 에 넣는 게 아니라 여기서 처리가능 하면 바로 처리
-	if (IsEqualProcZoneID(preChannel, preZone, Channel, ToZone))
+	if (!pToZone->Enqueue(job))
 	{
-		if (!pFromZone->LeaveZone(pPlayer))
-			return false;
-
-		if (!pToZone->TryPush(pPlayer))
-		{
-			if (!RestoreZone(pFromZone, pPlayer))
-				g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
-			return false;
-		}
-		
-		if (!pToZone->EnterZone(pPlayer))
-		{
-			pToZone->RollbackPush();
-			if (!RestoreZone(pFromZone, pPlayer))
-				g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
-			return false;
-		}
-
-		if (!pToZone->GetMainWorld())
-		{
-			pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-			SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_ERROR,
-				Channel, ToZone, pToZone->GetSpawnPos());
-		}
-
-		return true;
+		pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
+		return false;
 	}
-	else
-	{
-		ZONE_CHANGE_JOB job(eZONESTATUS::ENTER, pPlayer
-			, Channel, ToZone
-			, pPlayer->GetChannel(), pPlayer->GetZoneID()
-			, 0, 0);
-
-		pPlayer->SetZoneStatus(eZONESTATUS::LEAVE);
-
-		if (!pToZone->Enqueue(job))
-		{
-			pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-			return false;
-		}
-		return true;
-	}
+	return true;
 }
 
 int CZoneManager::InitProcZoneVector(int pid, std::vector<CZoneBasic*>& vec)
@@ -294,22 +233,6 @@ bool CZoneManager::IsValidChannelZone(int Channel, int ZoneID)
 		return false;
 
 	return true;
-}
-
-bool CZoneManager::IsEqualProcZoneID(int fromChannel, int from, int toChannel, int to)
-{
-	int fromprocid = GetProcID(fromChannel, from);
-	int toprocid = GetProcID(toChannel, to);
-
-	return fromprocid == toprocid;
-}
-
-int CZoneManager::GetProcID(int Channel, int Zone)
-{
-	if (!IsValidChannelZone(Channel, Zone))
-		return -1;
-
-	return m_mapZones[Zone][Channel]->GetProcID();
 }
 
 bool CZoneManager::LeaveZone(CPlayer* pPlayer)

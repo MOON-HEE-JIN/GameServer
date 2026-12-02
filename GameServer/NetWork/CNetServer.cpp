@@ -290,3 +290,25 @@ void CNetServer::PlayerDisConnect(const SESSION_HANDLE& key)
 
 	return ;
 }
+
+bool CNetServer::AddAuthCodePlayer(__int64 Auth, CPlayer* pPlayer)
+{
+	// 로그인 워커의 등록과 다른 워커의 접속 해제를 같은 잠금으로 보호한다.
+	std::lock_guard<std::mutex> lock(m_authMutex);
+	if (Auth == 0)
+		return false;
+	if (pPlayer->GetAuth() != 0)
+		return pPlayer->GetAuth() == Auth; // 월드 예약 실패 후 같은 코드로 재시도한다.
+	if (!m_mapAuth.emplace(Auth, pPlayer->GetID()).second)
+		return false;
+	pPlayer->SetAuth(Auth);
+	return true;
+}
+
+void CNetServer::ReleaseAuthCodePlayer(__int64 Auth)
+{
+	if (Auth == 0)
+		return;
+	std::lock_guard<std::mutex> lock(m_authMutex);
+	m_mapAuth.erase(Auth);
+}

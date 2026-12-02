@@ -29,6 +29,7 @@ void CPlayer::Clear()
 	m_PlayerHandle = -1;
 	m_iChannel = 0;
 	m_OwnerZone = 0;
+	m_iiAuthCode = 0;
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
 	m_iPendingGridID.store(-1, std::memory_order_relaxed);
@@ -58,9 +59,10 @@ void CPlayer::ReleaseVarRef()
 void CPlayer::OnRelease()
 {
 	int key = GetID();
+	// 기존에는 Clear 후 0을 지웠으므로 핸들을 재사용하기 전에 실제 로그인 코드를 해제한다.
+	g_Net.ReleaseAuthCodePlayer(m_iiAuthCode);
 	Clear();
 	g_Net.AddPlayerHandle(key);
-
 	g_LogGame.DLog("Player Handle %d ReleaseRef", key);
 }
 

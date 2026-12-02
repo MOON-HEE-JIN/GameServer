@@ -156,9 +156,10 @@
     <ClCompile Include="ZoneManager\CZoneManager.cpp" />
     <ClCompile Include="Zone\CBinZone.cpp" />
     <ClCompile Include="Zone\CBinZoneIdx.cpp" />
-    <ClCompile Include="Zone\CZone.cpp" />
+    <ClCompile Include="Zone\CInstanceZone.cpp" />
     <ClCompile Include="Zone\CZoneBase.cpp" />
     <ClCompile Include="Zone\CZoneBasic.cpp" />
+    <ClCompile Include="Zone\CGridZone.cpp" />
     <ClCompile Include="Zone\CZone_Login.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -209,9 +210,10 @@
     <ClInclude Include="ZoneManager\CZoneManager.h" />
     <ClInclude Include="Zone\CBinZone.h" />
     <ClInclude Include="Zone\CBinZoneIdx.h" />
-    <ClInclude Include="Zone\CZone.h" />
+    <ClInclude Include="Zone\CInstanceZone.h" />
     <ClInclude Include="Zone\CZoneBase.h" />
     <ClInclude Include="Zone\CZoneBasic.h" />
+    <ClInclude Include="Zone\CGridZone.h" />
     <ClInclude Include="Zone\CZone_Login.h" />
     <ClInclude Include="Zone\ZoneDefines.h" />
   </ItemGroup>

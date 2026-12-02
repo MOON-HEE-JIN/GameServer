@@ -34,7 +34,6 @@ void CreateProcWorkerThread()
 		return;
 	}
 
-    int createmainworld = 0;
 
     for (int i = 0; i < ProcThreadCnt; i++)
     {
@@ -45,7 +44,12 @@ void CreateProcWorkerThread()
 
 		s_ProcWorker.push_back(pWorker);
         HANDLE h;
-        if (i > 0 && createmainworld++ < ProcMainThreadCnt)
+        // 기존 일반 워커가 담당하던 로그인 Proc는 로그인 패킷 전용 워커에서 실행한다.
+        if (i < ProcLoginThreadCnt)
+        {
+            h = (HANDLE)_beginthreadex(NULL, 0, ProcLoginThread, &s_ProcWorkerThreadIDs[i], 0, NULL);
+        }
+        else if (i < ProcLoginThreadCnt + ProcMainThreadCnt)
         {
             h = (HANDLE)_beginthreadex(NULL, 0, ProcMainWorldWorkerThread, &s_ProcWorkerThreadIDs[i], 0, NULL);
         }
@@ -85,6 +89,59 @@ void PostMessageProcThreadExit()
 		SetEvent(s_hExit);
 }
 
+
+unsigned __stdcall ProcLoginThread(void* arg)
+{
+    int procID = *(int*)arg;
+    timeBeginPeriod(1);
+    int ret = 0;
+
+    s_ProcWorker[procID]->InitZoneVector();
+
+    double accumulatedtime = 0.0f;
+    double lasttime = CUtil::GetQPCNowTime();
+
+    while (g_Net.GetRun())
+    {
+        //1000 Frames 1초당 1000 처리
+        ret = WaitForSingleObject(s_hExit, 1);
+
+        // 종료 이벤트
+        if (ret == WAIT_OBJECT_0)
+            break;
+
+        // 패킷 처리
+        // 로그인 워커도 존 작업을 먼저 처리해 LOGIN 입장 및 월드 이동 응답을 완료한다.
+        s_ProcWorker[procID]->ZoneProc();
+        s_ProcWorker[procID]->LoginProc();
+
+        // 지연 시간 누적
+        double nowtime = CUtil::GetQPCNowTime();
+        double frame = nowtime - lasttime;
+        lasttime = nowtime;
+
+        accumulatedtime += frame;
+
+        int nLoop = 0;
+        while (accumulatedtime >= FIXED_DELTA && nLoop < MAX_FRAME_LOOP_COUNT)
+        {
+            s_ProcWorker[procID]->ZoneUpdateByFrame();
+            accumulatedtime -= FIXED_DELTA;
+            nLoop++;
+        }
+
+        // 너무 많은 frame 이 쌓인다면 쌓인 frame 처리하느라 더 지연 최대 frame 만큼만 돌리기
+        if (nLoop == MAX_FRAME_LOOP_COUNT)
+        {
+            g_LogServer.ELog("=== %d Login ProcThread AccumulateTime Warnning ===", procID);
+            accumulatedtime = 0.0f;
+        }
+
+    }
+
+    g_LogThread.ILog("=== END THREAD ProcWorkerThread ===");
+    return 0;
+}
 
 unsigned __stdcall ProcWorkerThread(void* arg)
 {
@@ -187,7 +244,35 @@ void CProcWorker::Proc()
             pPlayer->SendPacket(res);
             continue;
         }
-        m_pPacketProc->DO_GAME_Proc(job.type, pPlayer, job.packet);
+        auto it = m_gridZones.find({ pPlayer->GetZoneID(), pPlayer->GetChannel() });
+        if (it == m_gridZones.end())
+            continue;
+        if (CGrid* grid = it->second->GetGrid(pPlayer->GetRoutingGridID()))
+            grid->EnqueueProcJob(job);
+    }
+}
+
+void CProcWorker::LoginProc()
+{
+    PROC_MSG job;
+    while (m_ProcJobQueue->TryDequeue(job))
+    {
+        CPlayer* pPlayer = g_Net.GetPlayer(job.PlayerHandle, job.SessionHandle);
+        if (pPlayer == nullptr)
+            continue;
+        if (pPlayer->GetZoneStatus() != eZONESTATUS::STABLE)
+        {
+            st_STC_ChangeingZone res;
+            res.ret = ERROR_CODE::ZONE_CHANEING;
+            res.type = job.type;
+
+            pPlayer->SendPacket(res);
+            continue;
+        }
+        // 월드 입장 후 로그인 큐에 남아 있던 패킷은 다시 로그인 처리하지 않는다.
+        if (pPlayer->GetZoneID() != 0)
+            continue;
+        m_pPacketProc->DO_LOGIN_Proc(job.type, pPlayer, job.packet);
     }
 }
 
@@ -267,6 +352,9 @@ void CProcWorker::InitZoneVector()
 
     for (int i = 0; i < m_ZoneCnt; i++)
     {
+        // 워커 초기화 때만 담당 공간 존을 분류한다.
+        if (CGridZone* zone = dynamic_cast<CGridZone*>(m_vecZone[i]))
+            m_gridZones.emplace(std::make_pair(zone->GetZoneID(), zone->GetChannel()), zone);
         g_LogTemp.ILog("Proc[%d] Management ID[%d] Zone[%d] Proc[%d]"
             , m_ProcID
             , m_vecZone[i]->GetChannel(), m_vecZone[i]->GetZoneID(), m_vecZone[i]->GetProcID());

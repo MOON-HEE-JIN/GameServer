@@ -8,9 +8,6 @@ template<typename Object, typename Packet>
 void ChatServerToGameServerStub<Object,Packet>::InitRegisterFuncPointer()
 {
 	m_mapCHATProc[CHAT::HEARTBEAT] = std::bind(&ChatServerToGameServerStub::DO_CHAT_HEARTBEAT, this, std::placeholders::_1, std::placeholders::_2);
-	m_mapCHATProc[CHAT::NORMAL] = std::bind(&ChatServerToGameServerStub::DO_CHAT_NORMAL, this, std::placeholders::_1, std::placeholders::_2);
-	m_mapCHATProc[CHAT::WHISPER] = std::bind(&ChatServerToGameServerStub::DO_CHAT_WHISPER, this, std::placeholders::_1, std::placeholders::_2);
-	m_mapCHATProc[CHAT::GROUP] = std::bind(&ChatServerToGameServerStub::DO_CHAT_GROUP, this, std::placeholders::_1, std::placeholders::_2);
 }
 template<typename Object, typename Packet>
 void ChatServerToGameServerStub<Object,Packet>::DO_CHAT_Proc(int type, Object* pTarget, Packet& cPacket)

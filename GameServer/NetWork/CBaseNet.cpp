@@ -380,14 +380,25 @@ int CBaseNet::WorkerRun()
 
 					pSession->GetRecvBuffer()->Peek((char*)&header, HEADER_SIZE);
 					int len = header.size;
+					if (len < 0)
+					{
+						DisConnect(pSession);
+						break;
+					}
 					if (size - HEADER_SIZE < len)
 						break;
 
 					CPacket packet;
+					if (len > packet.GetBufferSize())
+					{
+						DisConnect(pSession);
+						break;
+					}
 
 					pSession->GetRecvBuffer()->MoveReadPointer(HEADER_SIZE);
 					pSession->GetRecvBuffer()->Dequeue(packet.GetWriteBuffPtr(), header.size);
-					packet.MoveWritePos(HEADER_SIZE + header.size);
+					// 헤더는 이미 제거했으므로 Login/Game Proc에는 실제 본문 길이만 전달한다.
+					packet.MoveWritePos(len);
 					Recv(pSession, header.type, packet);
 				}
 				pSession->RecvPost();

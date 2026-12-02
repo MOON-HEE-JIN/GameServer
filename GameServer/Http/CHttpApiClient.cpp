@@ -6,6 +6,17 @@
 #include <process.h>
 
 
+CApiClient::CApiClient():
+
+#ifdef __DOCKER__
+ baseUrl("https://loginserver:5080")
+#else
+ baseUrl("https://localhost:5080")
+#endif
+, m_bConnect(false) {
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+}
+
 CApiClient::~CApiClient()
 {
     curl_global_cleanup();
@@ -187,7 +198,7 @@ unsigned __stdcall LoginServerAPIThread(void* arg)
 		
         heartbeat.Name = g_Net.GetServerName();
 		heartbeat.Type = 0;
-		heartbeat.Connect = g_Net.GetPlayerCount() + (++debugCount);
+		heartbeat.Connect = g_Net.GetPlayerCount();
 		
         const st_ApiResult result = pClient->HeartbeatServer(heartbeat);
 		

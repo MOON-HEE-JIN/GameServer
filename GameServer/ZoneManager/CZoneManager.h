@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "../Zone/CZone.h"
+#include "../Zone/CInstanceZone.h"
 #include "../Zone/CZoneBasic.h"
 
 #include <vector>
@@ -19,11 +19,11 @@ public:
 private:
 	const int MAX_MAIN_WORLD_COUNT = 1;
 	std::unordered_map<int, st_IDX> m_mapZoneIDX;
-	std::vector<CZone*> m_vecTempZone;// BinFile 에서 Zone 정보를 읽어올 때 임시로 저장하는 벡터 이후 m_vecZone 대체
+	std::vector<CInstanceZone*> m_vecTempZone;// BinFile 에서 Zone 정보를 읽어올 때 임시로 저장하는 벡터 이후 m_vecZone 대체
 	std::unordered_map<int, int> m_mapZoneIDtoIndex; // <ZoneID, m_vecZone Index>
 	int m_maxZoneCnt = 0;
 	
-	std::unordered_map<int, std::vector<CZoneBasic*>> m_mapZones; // [ZoneID][Channel,CZone]
+	std::unordered_map<int, std::vector<CZoneBasic*>> m_mapZones; // [ZoneID][Channel]
 private:
 	bool TryEnterZone(int Channel, int toZone);
 public :
@@ -31,7 +31,6 @@ public :
 	void InsertZoneIDX(const st_IDX& idx) { m_mapZoneIDX[idx.ZoneId] = idx; }
 
 public:
-	int GetProcID(int Channel, int Zone);
 	int GetMaxZoneCnt(){ return m_maxZoneCnt; }
 	
 	bool ReqEnterLoginZone(CPlayer* pPlayer);
@@ -41,7 +40,6 @@ public:
 
 	bool IsValidZoneID(int zoneid) const;
 	bool IsValidChannelZone(int Channel, int ZoneID);
-	bool IsEqualProcZoneID(int fromChannel, int from, int toChannel, int to);
 
 	bool LeaveZone(CPlayer* pPlayer);
 

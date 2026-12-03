@@ -278,7 +278,7 @@ void CGrid::EntityJobRun()
 					static_cast<CPlayer*>(pEntity)->GetRelease() && pEntity->GetGridID() < 0))
 				{
 					if (msg.destination)
-						msg.destination->RollbackPush();
+						msg.destination->SubCount();
 					g_LogGame.ELog("ERROR Leave Route Entity:%d Route:%d Grid:%d",
 						pEntity->GetID(), routingGridID, pEntity->GetGridID());
 					if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
@@ -298,7 +298,7 @@ void CGrid::EntityJobRun()
 			if (!OnLeaveGrid(pEntity, pEntity->GetTilePos()))
 			{
 				if (msg.destination)
-					msg.destination->RollbackPush();
+					msg.destination->SubCount();
 				g_Net.PlayerDisConnect(player->GetSessionHandle());
 				break;
 			}
@@ -310,7 +310,7 @@ void CGrid::EntityJobRun()
 					m_parent->GetChannel(), m_parent->GetZoneID(), true, true);
 				if (!destination->Enqueue(ack))
 				{
-					destination->RollbackPush();
+					destination->SubCount();
 					g_Net.PlayerDisConnect(player->GetSessionHandle());
 				}
 			}

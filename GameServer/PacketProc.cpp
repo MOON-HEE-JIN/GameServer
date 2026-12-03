@@ -216,7 +216,7 @@ int PacketProc::DO_LOGIN_AUTHCODE(CPlayer* pTarget, CPacket& pReqPacket)
 	if (!g_Net.AddAuthCodePlayer(req.token, pTarget))
 		return ERROR_CODE::PLAYER_ID;
 
-	// 기존에는 코드 등록에서 끝났지만 이제 서버가 0채널 MainWorld(Zone 1)로 이동을 요청한다.
+	// 일단 0채널 MainWorld(Zone 1)로 이동 추후 에 패킷 으로 채널 존 을 받아 이동 로그인 단계 에서
 	if (!g_ZoneManager.ReqEnterZone(pTarget, 0, 1))
 		return ERROR_CODE::ZONE_ID;
 

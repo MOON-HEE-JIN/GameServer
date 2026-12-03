@@ -18,12 +18,16 @@ protected:
 
 private:
 	CLockFreeQueue_MPSC<ZONE_CHANGE_JOB> m_queue;
+	CLockFreeQueue_MPSC<ZONE_ENTER_JOB> m_queueEnter;
+
 	std::vector<ZONE_CHANGE_JOB> m_vecChangeZoneJobDebug;
 
 public:
 	virtual bool Teleport(CPlayer* pPlayer, st_Vector3F pos) { return true; }
 
 	void ChangeZoneProcess();
+	void EnterZoneProcess();
+
 	virtual void Process();
 
 	bool LeaveZone(CPlayer* pPlayer);
@@ -32,8 +36,9 @@ public:
 	virtual st_Vector3F GetSpawnPos() { return m_stSpawnPos; };
 
 	bool Enqueue(ZONE_CHANGE_JOB& job);
+	bool EnqueueEnterQueue(ZONE_ENTER_JOB& job);
 	bool TryPush(CPlayer* pPlayer);
-	bool RollbackPush() { return SubCount(); }
+
 	bool TryEnterZone();
 
 	virtual void BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer = nullptr);

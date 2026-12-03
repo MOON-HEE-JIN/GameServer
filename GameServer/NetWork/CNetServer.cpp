@@ -31,7 +31,7 @@ bool CNetServer::OnClientJoin(CSession* pSession)
 
 	//g_LogServer.ILog("OnClientJoin SessionHandle : %d, PlayerHandle : %d" , pSession->GetConnectHandle(), PlayerHandle);
 	
-	if (!g_ZoneManager.ReqEnterLoginZone(pPlayer))
+	if (!g_ZoneManager.ReqEnterLoginZone(pPlayer,0))
 	{
 		pSession->SetConnectPlayerHandle(-1);
 		FreePlayer(pPlayer);
@@ -56,12 +56,23 @@ void CNetServer::OnDisconnect(CSession* pSession)
 	if (pPlayer != nullptr)
 	{
 		pPlayer->SetRelease();
+#ifdef __ZONE_HANDOFF__
 		ZONE_CHANGE_JOB z(eZONESTATUS::RELEASE, pPlayer
 			, pPlayer->GetChannel(), pPlayer->GetZoneID()
 			, pPlayer->GetChannel(), pPlayer->GetZoneID()
 			, 0, 0);
 
 		EnqueueChangeJob(pPlayer->GetChannel(), pPlayer->GetZoneID(), z);
+#else
+		ZONE_ENTER_JOB job(pPlayer, pPlayer->GetChannel(), pPlayer->GetZoneID(), true);
+		CZoneBasic* pZone = g_ZoneManager.GetZone(pPlayer->GetChannel(), pPlayer->GetZoneID());
+		if (pZone == nullptr)
+		{
+			g_LogServer.ELog("Error Disconnect Zone Not Found. Channel:%d Zone:%d", pPlayer->GetChannel(), pPlayer->GetZoneID());
+			return;
+		}
+		pZone->EnqueueEnterQueue(job);
+#endif
 	}
 }
 

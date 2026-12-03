@@ -318,7 +318,12 @@ void CProcWorker::ZoneProc()
 {
     for (int i = 0; i < m_ZoneCnt; i++)
     {
+#ifdef __ZONE_HANDOFF__
         m_vecZone[i]->ChangeZoneProcess();
+#else
+		m_vecZone[i]->EnterZoneProcess();
+#endif // __ZONE_HANDOFF__
+
     }
 }
 

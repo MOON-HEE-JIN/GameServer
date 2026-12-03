@@ -85,6 +85,9 @@ public:
 
 	bool RemoveForTeleport(CEntity* pEntity) { return OnLeaveGrid(pEntity, pEntity->GetTilePos()); };
 
+	void DirectEnterGrid(CEntity* pEntity);
+	void DirectLeaveGrid(CEntity* pEntity) { OnLeaveGrid(pEntity, pEntity->GetTilePos()); };
+
 	void EnqueueProcJob(PROC_MSG& msg);
 	void EnqueueLeave(CPlayer* player, CZoneBasic* destination);
 	void EnqueueEntityJob(int type, CEntity* pEntity, int sourceGridID = -1,

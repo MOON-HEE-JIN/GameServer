@@ -79,6 +79,22 @@ int Serialization (char* buffer, st_CTS_MoveStop& value)
 	return iSize;
 }
 
+int Serialization (char* buffer, st_CTS_SpawnZone& value)
+{
+	int hSize = 0;
+	st_Header header;
+	int iSize = sizeof(st_Header);
+	memcpy(buffer + iSize, &value.channel, sizeof(value.channel));
+	iSize += sizeof(value.channel);
+	memcpy(buffer + iSize, &value.zone, sizeof(value.zone));
+	iSize += sizeof(value.zone);
+
+	header.type = LOGIN::SPAWN_ZONE;
+	header.size = iSize - sizeof(st_Header);
+	memcpy(buffer, &header, sizeof(st_Header));
+	return iSize;
+}
+
 int Serialization (char* buffer, st_CTS_Teleport& value)
 {
 	int hSize = 0;
@@ -87,6 +103,34 @@ int Serialization (char* buffer, st_CTS_Teleport& value)
 	iSize += Serialization(buffer + iSize, value.pos);
 
 	header.type = GAME::TELEPORT;
+	header.size = iSize - sizeof(st_Header);
+	memcpy(buffer, &header, sizeof(st_Header));
+	return iSize;
+}
+
+int Serialization (char* buffer, st_CTS_Temp001& value)
+{
+	int hSize = 0;
+	st_Header header;
+	int iSize = sizeof(st_Header);
+	memcpy(buffer + iSize, &value.req, sizeof(value.req));
+	iSize += sizeof(value.req);
+
+	header.type = LOGIN::TEMP_001;
+	header.size = iSize - sizeof(st_Header);
+	memcpy(buffer, &header, sizeof(st_Header));
+	return iSize;
+}
+
+int Serialization (char* buffer, st_CTS_Temp002& value)
+{
+	int hSize = 0;
+	st_Header header;
+	int iSize = sizeof(st_Header);
+	memcpy(buffer + iSize, &value.req, sizeof(value.req));
+	iSize += sizeof(value.req);
+
+	header.type = LOGIN::TEMP_002;
 	header.size = iSize - sizeof(st_Header);
 	memcpy(buffer, &header, sizeof(st_Header));
 	return iSize;
@@ -272,6 +316,20 @@ int Serialization (char* buffer, st_STC_ChangeingZone& value)
 	return iSize;
 }
 
+int Serialization (char* buffer, st_STC_Complete_Login& value)
+{
+	int hSize = 0;
+	st_Header header;
+	int iSize = sizeof(st_Header);
+	memcpy(buffer + iSize, &value.ret, sizeof(value.ret));
+	iSize += sizeof(value.ret);
+
+	header.type = LOGIN::COMPLETE_LOGIN;
+	header.size = iSize - sizeof(st_Header);
+	memcpy(buffer, &header, sizeof(st_Header));
+	return iSize;
+}
+
 int Serialization (char* buffer, st_STC_ConnectInfo& value)
 {
 	int hSize = 0;
@@ -279,7 +337,7 @@ int Serialization (char* buffer, st_STC_ConnectInfo& value)
 	int iSize = sizeof(st_Header);
 	iSize += Serialization(buffer + iSize, value.info);
 
-	header.type = GAME::CONNECTINFO;
+	header.type = LOGIN::CONNECTINFO;
 	header.size = iSize - sizeof(st_Header);
 	memcpy(buffer, &header, sizeof(st_Header));
 	return iSize;
@@ -353,6 +411,20 @@ int Serialization (char* buffer, st_STC_OtherMoveStart& value)
 	return iSize;
 }
 
+int Serialization (char* buffer, st_STC_SpawnZone& value)
+{
+	int hSize = 0;
+	st_Header header;
+	int iSize = sizeof(st_Header);
+	memcpy(buffer + iSize, &value.ret, sizeof(value.ret));
+	iSize += sizeof(value.ret);
+
+	header.type = LOGIN::SPAWN_ZONE;
+	header.size = iSize - sizeof(st_Header);
+	memcpy(buffer, &header, sizeof(st_Header));
+	return iSize;
+}
+
 int Serialization (char* buffer, st_STC_Teleport& value)
 {
 	int hSize = 0;
@@ -363,6 +435,34 @@ int Serialization (char* buffer, st_STC_Teleport& value)
 	iSize += Serialization(buffer + iSize, value.pos);
 
 	header.type = GAME::TELEPORT;
+	header.size = iSize - sizeof(st_Header);
+	memcpy(buffer, &header, sizeof(st_Header));
+	return iSize;
+}
+
+int Serialization (char* buffer, st_STC_Temp001& value)
+{
+	int hSize = 0;
+	st_Header header;
+	int iSize = sizeof(st_Header);
+	memcpy(buffer + iSize, &value.ret, sizeof(value.ret));
+	iSize += sizeof(value.ret);
+
+	header.type = LOGIN::TEMP_001;
+	header.size = iSize - sizeof(st_Header);
+	memcpy(buffer, &header, sizeof(st_Header));
+	return iSize;
+}
+
+int Serialization (char* buffer, st_STC_Temp002& value)
+{
+	int hSize = 0;
+	st_Header header;
+	int iSize = sizeof(st_Header);
+	memcpy(buffer + iSize, &value.ret, sizeof(value.ret));
+	iSize += sizeof(value.ret);
+
+	header.type = LOGIN::TEMP_002;
 	header.size = iSize - sizeof(st_Header);
 	memcpy(buffer, &header, sizeof(st_Header));
 	return iSize;
@@ -434,10 +534,36 @@ int UnSerialization (char* buffer, st_CTS_MoveStop& value)
 	return iSize;
 }
 
+int UnSerialization (char* buffer, st_CTS_SpawnZone& value)
+{
+	int iSize = 0;
+	memcpy(&value.channel, buffer + iSize, sizeof(value.channel));
+	iSize += sizeof(value.channel);
+	memcpy(&value.zone, buffer + iSize, sizeof(value.zone));
+	iSize += sizeof(value.zone);
+	return iSize;
+}
+
 int UnSerialization (char* buffer, st_CTS_Teleport& value)
 {
 	int iSize = 0;
 	iSize += UnSerialization(buffer + iSize, value.pos);
+	return iSize;
+}
+
+int UnSerialization (char* buffer, st_CTS_Temp001& value)
+{
+	int iSize = 0;
+	memcpy(&value.req, buffer + iSize, sizeof(value.req));
+	iSize += sizeof(value.req);
+	return iSize;
+}
+
+int UnSerialization (char* buffer, st_CTS_Temp002& value)
+{
+	int iSize = 0;
+	memcpy(&value.req, buffer + iSize, sizeof(value.req));
+	iSize += sizeof(value.req);
 	return iSize;
 }
 
@@ -573,6 +699,14 @@ int UnSerialization (char* buffer, st_STC_ChangeingZone& value)
 	return iSize;
 }
 
+int UnSerialization (char* buffer, st_STC_Complete_Login& value)
+{
+	int iSize = 0;
+	memcpy(&value.ret, buffer + iSize, sizeof(value.ret));
+	iSize += sizeof(value.ret);
+	return iSize;
+}
+
 int UnSerialization (char* buffer, st_STC_ConnectInfo& value)
 {
 	int iSize = 0;
@@ -624,12 +758,36 @@ int UnSerialization (char* buffer, st_STC_OtherMoveStart& value)
 	return iSize;
 }
 
+int UnSerialization (char* buffer, st_STC_SpawnZone& value)
+{
+	int iSize = 0;
+	memcpy(&value.ret, buffer + iSize, sizeof(value.ret));
+	iSize += sizeof(value.ret);
+	return iSize;
+}
+
 int UnSerialization (char* buffer, st_STC_Teleport& value)
 {
 	int iSize = 0;
 	memcpy(&value.ret, buffer + iSize, sizeof(value.ret));
 	iSize += sizeof(value.ret);
 	iSize += UnSerialization(buffer + iSize, value.pos);
+	return iSize;
+}
+
+int UnSerialization (char* buffer, st_STC_Temp001& value)
+{
+	int iSize = 0;
+	memcpy(&value.ret, buffer + iSize, sizeof(value.ret));
+	iSize += sizeof(value.ret);
+	return iSize;
+}
+
+int UnSerialization (char* buffer, st_STC_Temp002& value)
+{
+	int iSize = 0;
+	memcpy(&value.ret, buffer + iSize, sizeof(value.ret));
+	iSize += sizeof(value.ret);
 	return iSize;
 }
 

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <map>
 #include <functional> 
@@ -26,6 +26,9 @@ private:
 	virtual int DO_GAME_MOVESTOP(Object* pTarget, Packet& pReqPacket) = 0;
 	virtual int DO_GAME_TELEPORT(Object* pTarget, Packet& pReqPacket) = 0;
 	virtual int DO_LOGIN_AUTHCODE(Object* pTarget, Packet& pReqPacket) = 0;
+	virtual int DO_LOGIN_SPAWN_ZONE(Object* pTarget, Packet& pReqPacket) = 0;
+	virtual int DO_LOGIN_TEMP_001(Object* pTarget, Packet& pReqPacket) = 0;
+	virtual int DO_LOGIN_TEMP_002(Object* pTarget, Packet& pReqPacket) = 0;
 	virtual int DO_ERROR_PACKET(Object* pTarget, Packet& pReqPacket) = 0;
 	virtual int DO_ERROR_RESULT(Object* pTarget, int ret, int type) = 0;
 

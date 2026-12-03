@@ -33,6 +33,8 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 		return TransferResult::Failed;
 
 	CGrid* grid = GetGrid(player->GetRoutingGridID());
+	
+#ifdef __ZONE_HANDOFF__
 	if (!grid)
 	{
 		// A disconnect can reach the zone while the spawn job is still queued.
@@ -42,14 +44,23 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 	}
 	if (destination && !grid)
 		return TransferResult::Failed;
+#else
+	if (grid == nullptr)
+		return TransferResult::Failed;
+#endif
+
 	if (!UnregisterPlayer(player))
 		return TransferResult::Failed;
 
+#ifdef __ZONE_HANDOFF__
 	if (grid)
 	{
 		grid->EnqueueLeave(player, destination);
 		return TransferResult::PendingGrid;
 	}
+#else
+	grid->DirectLeaveGrid(player);
+#endif //__ZONE_HANDOFF__
 	return TransferResult::Completed;
 }
 

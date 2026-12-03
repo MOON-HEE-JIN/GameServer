@@ -26,4 +26,11 @@ class PacketProc : public ClientToGameServerStub<CPlayer, CPacket>
 
 	// ClientToGameServerStub을(를) 통해 상속됨
 	int DO_LOGIN_AUTHCODE(CPlayer* pTarget, CPacket& pReqPacket) override;
+
+	// ClientToGameServerStub을(를) 통해 상속됨
+	int DO_LOGIN_TEMP_001(CPlayer* pTarget, CPacket& pReqPacket) override;
+	int DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket) override;
+
+	// ClientToGameServerStub을(를) 통해 상속됨
+	int DO_LOGIN_SPAWN_ZONE(CPlayer* pTarget, CPacket& pReqPacket) override;
 };

@@ -216,10 +216,51 @@ int PacketProc::DO_LOGIN_AUTHCODE(CPlayer* pTarget, CPacket& pReqPacket)
 	if (!g_Net.AddAuthCodePlayer(req.token, pTarget))
 		return ERROR_CODE::PLAYER_ID;
 
-	// 기존에는 코드 등록에서 끝났지만 이제 서버가 0채널 MainWorld(Zone 1)로 이동을 요청한다.
-	if (!g_ZoneManager.ReqEnterZone(pTarget, 0, 1))
-		return ERROR_CODE::ZONE_ID;
+	st_STC_AuthCode res;
+    res.ret = 0;
+	pTarget->SendPacket(res);
+
+    st_STC_ConnectInfo pack;
+    pack.info.ID = pTarget->GetID();
+
+    pTarget->SendPacket(pack);
 
 	return ERROR_CODE::NOT_ERROR;
+}
+
+int PacketProc::DO_LOGIN_TEMP_001(CPlayer* pTarget, CPacket& pReqPacket)
+{
+    st_STC_Temp001 res;
+    res.ret = 0;
+    pTarget->SendPacket(res);
+    return 0;
+}
+
+int PacketProc::DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket)
+{
+    st_STC_Temp002 res;
+    res.ret = 0;
+    pTarget->SendPacket(res);
+
+    // 로그인 완료 마지막 단계 에서 전송
+    st_STC_Complete_Login res2;
+    res2.ret = 0;
+    pTarget->SendPacket(res2);
+
+    return 0;
+}
+
+int PacketProc::DO_LOGIN_SPAWN_ZONE(CPlayer* pTarget, CPacket& pReqPacket)
+{
+	st_CTS_SpawnZone req;
+	pReqPacket >> req;
+
+    req.channel;
+    req.zone;
+
+    st_STC_SpawnZone res;
+	res.ret = g_ZoneManager.ReqEnterZone(pTarget, req.channel, req.zone) ? 0 : 1;
+    pTarget->SendPacket(res);
+    return 0;
 }
 

@@ -21,12 +21,14 @@ int main()
 	
 	g_Net.Start();
 	g_ChatNet.Start();
+
+#ifdef __LOGIN_SERVER__
 	g_HttpClient.Start();
-	
+	g_HttpClient.Wait();
+#endif // __LOGIN_SERVER__
 	
 	g_Net.Wait();
 	g_ChatNet.Wait();
-	g_HttpClient.Wait();
 
 	Sleep(10 * 1000);
 	return 0;

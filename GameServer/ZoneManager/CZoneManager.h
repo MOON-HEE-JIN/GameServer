@@ -33,9 +33,9 @@ public :
 public:
 	int GetMaxZoneCnt(){ return m_maxZoneCnt; }
 	
-	bool ReqEnterLoginZone(CPlayer* pPlayer);
+	bool ReqEnterLoginZone(CPlayer* pPlayer, int Channel);
 	bool ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone);
-	//void ReqJob(ZONE_CHANGE_JOB& job, int zone);
+
 	int InitProcZoneVector(int pid, std::vector<CZoneBasic*>& vec);
 
 	bool IsValidZoneID(int zoneid) const;

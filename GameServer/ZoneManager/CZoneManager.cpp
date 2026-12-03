@@ -131,21 +131,22 @@ void CZoneManager::SendZone(int Channel, int Zone, CPacket* pPacket, COORDINATE 
 	m_mapZones[Zone][Channel]->BoradCast(pPacket, pivot, pPlayer);
 }
 
-bool CZoneManager::ReqEnterLoginZone(CPlayer* pPlayer)
+bool CZoneManager::ReqEnterLoginZone(CPlayer* pPlayer, int Channel)
 {
 	if (pPlayer == nullptr)
 		return false;
 
 	if (pPlayer->GetZoneID() != 0)
 		return false;
-
-	if (!IsValidChannelZone(pPlayer->GetChannel(), 0))
+	
+	CZoneBasic* pZone = m_mapZones[0][Channel];
+	if (pZone == nullptr)
 		return false;
 
-	CZone_Login* pZone = (CZone_Login*)m_mapZones[0][pPlayer->GetChannel()];
 	if (!pZone->TryPush(pPlayer))
 		return false;
 
+#ifdef __ZONE_HANDOFF__
 	pPlayer->SetZoneStatus(eZONESTATUS::LOGIN);
 	ZONE_CHANGE_JOB job(eZONESTATUS::LOGIN, pPlayer
 		, pPlayer->GetChannel(), 0
@@ -154,10 +155,23 @@ bool CZoneManager::ReqEnterLoginZone(CPlayer* pPlayer)
 
 	if (!pZone->Enqueue(job))
 	{
-		pZone->RollbackPush();
+		pZone->SubCount();
 		pPlayer->SetZoneStatus(eZONESTATUS::NONE);
 		return false;
 	}
+#else
+	pPlayer->SetZoneStatus(eZONESTATUS::ENTER);
+
+	ZONE_ENTER_JOB job(pPlayer, Channel, 0);
+
+	if (!pZone->EnqueueEnterQueue(job))
+	{
+		pZone->SubCount();
+		pPlayer->SetZoneStatus(eZONESTATUS::NONE);
+		return false;
+	}
+#endif
+	
 	return true;
 }
 
@@ -169,9 +183,10 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 	if (!TryEnterZone(Channel, ToZone))
 		return false;
 
+#ifdef __ZONE_HANDOFF__
 	int preZone = pPlayer->GetZoneID();
 	int preChannel = pPlayer->GetChannel();
-	
+
 	if (!IsValidChannelZone(preChannel, preZone))
 		return false;
 
@@ -181,7 +196,6 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 		, Channel, ToZone
 		, pPlayer->GetChannel(), pPlayer->GetZoneID()
 		, 0, 0);
-
 	pPlayer->SetZoneStatus(eZONESTATUS::LEAVE);
 
 	if (!pToZone->Enqueue(job))
@@ -189,7 +203,35 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 		pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
 		return false;
 	}
+#else
+	CZoneBasic* pPreZone = GetZone(pPlayer->GetChannel(), pPlayer->GetZoneID());
+	CZoneBasic* pToZone = GetZone(Channel, ToZone);
+	if (pPreZone == nullptr || pToZone == nullptr)
+		return false;
+
+	if (pToZone->TryPush(pPlayer) == false)
+		return false;
+
+	pPlayer->SetZoneStatus(eZONESTATUS::LEAVE);
+
+	ZONE_ENTER_JOB job(pPlayer, Channel, ToZone);
+
+	if(pPreZone->LeaveZone(pPlayer) == false)
+		goto FAILD_ENTER_ZONE;
+
+	if (!TryChangeZone(pPlayer->GetSessionHandle(), pToZone->GetProcID()))
+		goto FAILD_ENTER_ZONE;
+	
+	pToZone->EnqueueEnterQueue(job);
+#endif // __ZONE_HANDOFF__
+
 	return true;
+
+FAILD_ENTER_ZONE:
+	g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
+	pToZone->SubCount();
+	
+	return false;
 }
 
 int CZoneManager::InitProcZoneVector(int pid, std::vector<CZoneBasic*>& vec)

@@ -56,6 +56,19 @@ typedef struct st_ChangeZoneJob
 	st_ChangeZoneJob(const st_ChangeZoneJob&) = default;
 }ZONE_CHANGE_JOB;
 
+typedef struct st_EnterZoneJob
+{
+	CPlayer* pPlayer;
+	int Channel;
+	int ZoneID;
+	bool bRelease;
+
+	st_EnterZoneJob()
+		: pPlayer(nullptr), Channel(0), ZoneID(0), bRelease(false){};
+	st_EnterZoneJob(CPlayer* _pPlayer, int _Channel, int _ZoneID, bool _bRelease = false)
+		: pPlayer(_pPlayer), Channel(_Channel), ZoneID(_ZoneID), bRelease(_bRelease){};
+}ZONE_ENTER_JOB;
+
 typedef struct st_GridPos
 {
 	int X;

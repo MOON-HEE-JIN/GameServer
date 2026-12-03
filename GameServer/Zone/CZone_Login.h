@@ -20,7 +20,7 @@ public:
 	CZone_Login(int ID, int ZoneID, int ProcID, int Maximum);
 	~CZone_Login();
 public:
-	virtual void Process() override {};
+	virtual void Process() {};
 private:
 	CRITICAL_SECTION cs;
 };

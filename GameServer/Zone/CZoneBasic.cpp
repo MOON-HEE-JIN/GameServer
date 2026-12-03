@@ -1,11 +1,14 @@
 ﻿#include "CZoneBasic.h"
 
 #include "../NetWork/CNetServer.h"
+
 #include "../ZoneManager/CZoneManager.h"
 #include "../Log/CLog.h"
 #include "../Stub/GameClient.EnumDef.g.h"
 
+
 using namespace Rpc::GameClient;
+
 
 namespace
 {
@@ -40,12 +43,6 @@ CZoneBasic::~CZoneBasic()
 {
 }
 
-void CZoneBasic::Init(int type, int width, int height)
-{
-	m_iWidth = width;
-	m_iHeight = height;
-}
-
 void CZoneBasic::ChangeZoneProcess()
 {
 	ZONE_CHANGE_JOB job;
@@ -62,14 +59,15 @@ void CZoneBasic::ChangeZoneProcess()
 		{
 			if (job.type == eZONESTATUS::LOGIN)
 			{
-				RollbackPush();
+				SubCount();
 			}
-			else if ((job.type == eZONESTATUS::ENTER && job.ack) ||
+			// 예약 실패 응답은 목적지 인원을 증가시키지 않았으므로 취소 대상에서 제외한다.
+			else if ((job.type == eZONESTATUS::ENTER && job.ack && job.ret) ||
 				job.type == eZONESTATUS::LEAVE)
 			{
 				CZoneBasic* pToZone = g_ZoneManager.GetZone(job.toID, job.toZone);
 				if (pToZone != nullptr)
-					pToZone->RollbackPush();
+					pToZone->SubCount();
 			}
 			continue;
 		}
@@ -83,9 +81,9 @@ void CZoneBasic::ChangeZoneProcess()
 			break;
 		case LOGIN:
 		{
-			if (!EnterZone(pPlayer))
+			if (EnterZone(pPlayer) != TransferResult::Completed)
 			{
-				RollbackPush();
+				SubCount();
 				g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
 				break;
 			}
@@ -113,7 +111,7 @@ void CZoneBasic::ChangeZoneProcess()
 					{
 						CZoneBasic* pToZone = g_ZoneManager.GetZone(job.toID, job.toZone);
 						if (pToZone != nullptr)
-							pToZone->RollbackPush();
+							pToZone->SubCount();
 						pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
 						SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
 							job.toID, job.toZone, st_Vector3F{});
@@ -137,7 +135,7 @@ void CZoneBasic::ChangeZoneProcess()
 				if (!EnqueueChangeJob(job.fromID, job.fromZone, req))
 				{
 					if (bRet)
-						RollbackPush();
+						SubCount();
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
 					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
 						job.toID, job.toZone, st_Vector3F{});
@@ -152,16 +150,17 @@ void CZoneBasic::ChangeZoneProcess()
 			{
 				if (!job.ret)
 				{
-					RollbackPush();
+					SubCount();
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
 					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
 						job.toID, job.toZone, st_Vector3F{});
 					break;
 				}
 
-				if (!EnterZone(pPlayer))
+				TransferResult entered = EnterZone(pPlayer);
+				if (entered == TransferResult::Failed)
 				{
-					RollbackPush();
+					SubCount();
 					g_LogServer.ELog("Zone enter failed after source leave. Player:%d To:%d/%d",
 						pPlayer->GetID(), job.toID, job.toZone);
 					g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
@@ -169,7 +168,7 @@ void CZoneBasic::ChangeZoneProcess()
 				}
 
 				// MainWorld는 Grid/Tile 등록이 끝난 뒤 성공 응답과 STABLE 상태를 공개한다.
-				if (!GetMainWorld())
+				if (entered == TransferResult::Completed)
 				{
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
 					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_ERROR,
@@ -178,7 +177,12 @@ void CZoneBasic::ChangeZoneProcess()
 			}
 			else
 			{
-				bool bRet = LeaveZone(pPlayer);
+				CZoneBasic* destination = g_ZoneManager.GetZone(job.toID, job.toZone);
+				// 기존 Grid 유무 재검사 대신 실제 퇴장 결과로 ack를 보낼 주체를 결정한다.
+				TransferResult result = destination ? LeaveForTransfer(pPlayer, destination) : TransferResult::Failed;
+				if (result == TransferResult::PendingGrid)
+					break;
+				bool bRet = result == TransferResult::Completed;
 				req.ack = true;
 				req.ret = bRet;
 				// To Zone 에게 Leave 완료를 보낸다
@@ -186,14 +190,14 @@ void CZoneBasic::ChangeZoneProcess()
 				{
 					CZoneBasic* pToZone = g_ZoneManager.GetZone(job.toID, job.toZone);
 					if (pToZone != nullptr)
-						pToZone->RollbackPush();
+						pToZone->SubCount();
 
 					bool restored = !bRet;
 					if (bRet && TryPush(pPlayer))
 					{
-						restored = EnterZone(pPlayer);
+						restored = EnterZone(pPlayer) == TransferResult::Completed;
 						if (!restored)
-							RollbackPush();
+							SubCount();
 					}
 
 					if (!restored)
@@ -246,16 +250,53 @@ void CZoneBasic::ChangeZoneProcess()
 	}
 }
 
+void CZoneBasic::EnterZoneProcess()
+{
+	ZONE_ENTER_JOB job;
+
+	while (m_queueEnter.TryDequeue(job))
+	{
+		CPlayer* pPlayer = job.pPlayer;
+		if (pPlayer == nullptr)
+			continue;
+		CZoneJobRef jobRef(pPlayer);
+
+		// Player가 종료 중이면 전환 예약을 되돌린 뒤 관련 작업을 버린다.
+		if (pPlayer->GetRelease() && job.bRelease)
+		{
+			LeaveZone(pPlayer);
+			g_Net.FreePlayer(pPlayer);
+			continue;
+		}
+
+		TransferResult result = EnterZone(pPlayer);
+	
+		switch (result)
+		{
+		case CZoneBasic::TransferResult::Failed:
+		{
+			ZONE_ENTER_JOB job(pPlayer, pPlayer->GetChannel(), pPlayer->GetZoneID(), true);
+			EnqueueEnterQueue(job);
+		}
+			break;
+		case CZoneBasic::TransferResult::Completed:
+			pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
+			break;
+		case CZoneBasic::TransferResult::PendingGrid:
+			break;
+		default:
+			break;
+		}
+	}
+}
+
 void CZoneBasic::Process()
 {
 }
 
-bool CZoneBasic::EnterZone(CPlayer* pPlayer)
+bool CZoneBasic::RegisterPlayer(CPlayer* pPlayer)
 {
-	if (pPlayer == nullptr)
-		return false;
-
-	if (!m_vecEntitys.AddEntity(pPlayer))
+	if (!pPlayer || !m_vecEntitys.AddEntity(pPlayer))
 		return false;
 
 	if (!TryChangeZone(pPlayer->GetSessionHandle(), GetProcID()))
@@ -267,27 +308,34 @@ bool CZoneBasic::EnterZone(CPlayer* pPlayer)
 	pPlayer->SetZoneID(GetChannel(), GetZoneID());
 	pPlayer->SetZone(this);
 
-	OnEnterZone(pPlayer);
+	return true;
+}
+
+CZoneBasic::TransferResult CZoneBasic::EnterZone(CPlayer* pPlayer)
+{
+	return RegisterPlayer(pPlayer) ? TransferResult::Completed : TransferResult::Failed;
+}
+
+bool CZoneBasic::UnregisterPlayer(CPlayer* player)
+{
+	if (!m_vecEntitys.RemoveEntity(player))
+		return false;
+	if (!SubCount())
+		g_LogServer.ELog("Zone count underflow. Channel:%d Zone:%d", GetChannel(), GetZoneID());
 	return true;
 }
 
 bool CZoneBasic::LeaveZone(CPlayer* pPlayer)
 {
-	if (pPlayer == nullptr)
-		return false;
+	return LeaveForTransfer(pPlayer, nullptr) != TransferResult::Failed;
+}
 
-	if (!m_vecEntitys.RemoveEntity(pPlayer))	
-		return false;
-
-	// MainWorld movement containers belong to Grid workers and are removed by the leave job.
-	if (!GetMainWorld())
-		pPlayer->MoveStop(pPlayer->GetPosition());
-	
-	// 존 떠날때 이벤트
-	OnLeaveZone(pPlayer);
-	if (!SubCount())
-		g_LogServer.ELog("Zone count underflow. Channel:%d Zone:%d", GetChannel(), GetZoneID());
-	return true;
+CZoneBasic::TransferResult CZoneBasic::LeaveForTransfer(CPlayer* player, CZoneBasic* destination)
+{
+	if (!player || !UnregisterPlayer(player))
+		return TransferResult::Failed;
+	player->MoveStop(player->GetPosition());
+	return TransferResult::Completed;
 }
 
 bool CZoneBasic::Enqueue(ZONE_CHANGE_JOB& job)
@@ -297,6 +345,16 @@ bool CZoneBasic::Enqueue(ZONE_CHANGE_JOB& job)
 
 	job.pPlayer->AddMagRef();
 	m_queue.Enqueue(std::move(job));
+	return true;
+}
+
+bool CZoneBasic::EnqueueEnterQueue(ZONE_ENTER_JOB& job)
+{
+	if (!m_bActive.load() || job.pPlayer == nullptr)
+		return false;
+
+	job.pPlayer->AddMagRef();
+	m_queueEnter.Enqueue(std::move(job));
 	return true;
 }
 

@@ -31,3 +31,8 @@ void CNetChatServer::OnDisconnect(CSession* pSession)
 	if (m_pChatSession == pSession)
 		m_pChatSession = nullptr;
 }
+
+void CNetChatServer::UpdateHeartBeat()
+{
+	m_iiHeartbeatTime = GetTickCount64();
+}

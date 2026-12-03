@@ -7,11 +7,7 @@
 #include <cstdio>
 
 
-#ifdef __DOCKER__
-CApiClient g_HttpClient("https://loginserver:5080");
-#else
-CApiClient g_HttpClient("https://localhost:5080");
-#endif
+CApiClient g_HttpClient;
 
 int main()
 {
@@ -25,12 +21,14 @@ int main()
 	
 	g_Net.Start();
 	g_ChatNet.Start();
+
+#ifdef __LOGIN_SERVER__
 	g_HttpClient.Start();
-	
+	g_HttpClient.Wait();
+#endif // __LOGIN_SERVER__
 	
 	g_Net.Wait();
 	g_ChatNet.Wait();
-	g_HttpClient.Wait();
 
 	Sleep(10 * 1000);
 	return 0;

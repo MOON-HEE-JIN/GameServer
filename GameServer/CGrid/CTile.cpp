@@ -3,7 +3,7 @@
 #include <Windows.h>
 #include "../Log/CLog.h"
 #include "../CPlayer.h"
-#include "../MainWorld/CMainWorld.h"
+#include "../Zone/CGridZone.h"
 
 using namespace Rpc::GameClient;
 
@@ -57,7 +57,7 @@ void CTile::TileBroadCast()
 	}
 }
 
-void CTile::Init(CMainWorld* parent, COORDINATE coord)
+void CTile::Init(CGridZone* parent, COORDINATE coord)
 {
 	m_parent = parent;
 	m_Coord = coord;
@@ -101,7 +101,7 @@ bool CTile::AddPlayer(CEntity* pEntity)
 		m_iActive.fetch_add(1);
 		pEntity->SetTilePos(m_Coord);
 		
-		g_LogGame.DLog("Enter Tile[%d,%d] ActiveCount : %d", m_Coord.X, m_Coord.Z, m_iActive.load());
+		//g_LogGame.DLog("Enter Tile[%d,%d] ActiveCount : %d", m_Coord.X, m_Coord.Z, m_iActive.load());
 #ifdef __DEBUG__
 		int PlayerCount = m_vecPlayer.GetSize();
 		if (m_iActive.load() != PlayerCount)
@@ -121,7 +121,7 @@ bool CTile::RemovePlayer(CEntity* pEntity)
 		m_mapEntityGeneration.erase(pEntity);
 		m_iActive.fetch_sub(1);
 		
-		g_LogGame.DLog("Leave Tile[%d,%d] ActiveCount : %d", m_Coord.X, m_Coord.Z, m_iActive.load());
+		//g_LogGame.DLog("Leave Tile[%d,%d] ActiveCount : %d", m_Coord.X, m_Coord.Z, m_iActive.load());
 #ifdef __DEBUG__
 		int PlayerCount = m_vecPlayer.GetSize();
 		if (m_iActive.load() != PlayerCount)

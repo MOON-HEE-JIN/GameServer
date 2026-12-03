@@ -3,6 +3,8 @@
 //#include "CMemoryPool.h"
 
 #include <vector>
+#include <unordered_map>
+#include <mutex>
 
 #include "CBaseNet.h"
 #include "../CPlayer.h"
@@ -14,6 +16,8 @@ public:
 	~CNetServer() {};
 
 private:
+	std::mutex m_authMutex;
+	std::unordered_map<__int64, int> m_mapAuth;
 	std::vector<CPlayer*> g_PlayerManager;
 	std::vector<int> g_PlayerHandleManager;
 	CRITICAL_SECTION g_csPlayerManager;
@@ -44,6 +48,8 @@ public:
 	void FreePlayer(CPlayer* pPlayer);
 	void AddPlayerHandle(int handle);
 	void PlayerDisConnect(const SESSION_HANDLE& key);
+	bool AddAuthCodePlayer(__int64 Auth, CPlayer* pPlayer);
+	void ReleaseAuthCodePlayer(__int64 Auth);
 public:
 	std::string GetServerName() { return "GameServer001"; }
 	std::string GetServerIP() { return "127.0.0.1"; }

@@ -31,7 +31,7 @@ bool CNetServer::OnClientJoin(CSession* pSession)
 
 	//g_LogServer.ILog("OnClientJoin SessionHandle : %d, PlayerHandle : %d" , pSession->GetConnectHandle(), PlayerHandle);
 	
-	if (!g_ZoneManager.ReqEnterLoginZone(pPlayer))
+	if (!g_ZoneManager.ReqEnterLoginZone(pPlayer,0))
 	{
 		pSession->SetConnectPlayerHandle(-1);
 		FreePlayer(pPlayer);
@@ -41,12 +41,6 @@ bool CNetServer::OnClientJoin(CSession* pSession)
 		return false;
 	}
 	
-	//pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-
-	st_STC_ConnectInfo pack;
-	pack.info.ID = PlayerHandle;
-
-	pPlayer->SendPacket(pack);
 	return true;
 }
 
@@ -56,12 +50,23 @@ void CNetServer::OnDisconnect(CSession* pSession)
 	if (pPlayer != nullptr)
 	{
 		pPlayer->SetRelease();
+#ifdef __ZONE_HANDOFF__
 		ZONE_CHANGE_JOB z(eZONESTATUS::RELEASE, pPlayer
 			, pPlayer->GetChannel(), pPlayer->GetZoneID()
 			, pPlayer->GetChannel(), pPlayer->GetZoneID()
 			, 0, 0);
 
 		EnqueueChangeJob(pPlayer->GetChannel(), pPlayer->GetZoneID(), z);
+#else
+		ZONE_ENTER_JOB job(pPlayer, pPlayer->GetChannel(), pPlayer->GetZoneID(), true);
+		CZoneBasic* pZone = g_ZoneManager.GetZone(pPlayer->GetChannel(), pPlayer->GetZoneID());
+		if (pZone == nullptr)
+		{
+			g_LogServer.ELog("Error Disconnect Zone Not Found. Channel:%d Zone:%d", pPlayer->GetChannel(), pPlayer->GetZoneID());
+			return;
+		}
+		pZone->EnqueueEnterQueue(job);
+#endif
 	}
 }
 
@@ -289,4 +294,26 @@ void CNetServer::PlayerDisConnect(const SESSION_HANDLE& key)
 		TryDisConnect(key);
 
 	return ;
+}
+
+bool CNetServer::AddAuthCodePlayer(__int64 Auth, CPlayer* pPlayer)
+{
+	// 로그인 워커의 등록과 다른 워커의 접속 해제를 같은 잠금으로 보호한다.
+	std::lock_guard<std::mutex> lock(m_authMutex);
+	if (Auth == 0)
+		return false;
+	if (pPlayer->GetAuth() != 0)
+		return pPlayer->GetAuth() == Auth; // 월드 예약 실패 후 같은 코드로 재시도한다.
+	if (!m_mapAuth.emplace(Auth, pPlayer->GetID()).second)
+		return false;
+	pPlayer->SetAuth(Auth);
+	return true;
+}
+
+void CNetServer::ReleaseAuthCodePlayer(__int64 Auth)
+{
+	if (Auth == 0)
+		return;
+	std::lock_guard<std::mutex> lock(m_authMutex);
+	m_mapAuth.erase(Auth);
 }

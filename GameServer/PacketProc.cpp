@@ -207,17 +207,65 @@ int PacketProc::DO_GAME_TELEPORT(CPlayer* pTarget, CPacket& pReqPacket)
     return ERROR_CODE::NOT_ERROR;
 }
 
-int PacketProc::DO_GAME_AUTHCODE(CPlayer* pTarget, CPacket& pReqPacket)
+int PacketProc::DO_LOGIN_AUTHCODE(CPlayer* pTarget, CPacket& pReqPacket)
 {
-	st_CTS_AuthCode req{};
+    st_CTS_AuthCode req;
+    pReqPacket >> req;
+
+	// 역직렬화한 토큰으로 로그인 존에서 월드 이동을 요청한다.
+	if (!g_Net.AddAuthCodePlayer(req.token, pTarget))
+		return ERROR_CODE::PLAYER_ID;
+    /*
+	// 일단 0채널 MainWorld(Zone 1)로 이동 추후 에 패킷 으로 채널 존 을 받아 이동 로그인 단계 에서
+	if (!g_ZoneManager.ReqEnterZone(pTarget, 0, 1))
+		return ERROR_CODE::ZONE_ID;
+    */
+
+	st_STC_AuthCode res;
+    res.ret = 0;
+	pTarget->SendPacket(res);
+
+    st_STC_ConnectInfo pack;
+    pack.info.ID = pTarget->GetID();
+
+    pTarget->SendPacket(pack);
+
+	return ERROR_CODE::NOT_ERROR;
+}
+
+int PacketProc::DO_LOGIN_TEMP_001(CPlayer* pTarget, CPacket& pReqPacket)
+{
+    st_STC_Temp001 res;
+    res.ret = 0;
+    pTarget->SendPacket(res);
+    return 0;
+}
+
+int PacketProc::DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket)
+{
+    st_STC_Temp002 res;
+    res.ret = 0;
+    pTarget->SendPacket(res);
+
+    // 로그인 완료 마지막 단계 에서 전송
+    st_STC_Complete_Login res2;
+    res2.ret = 0;
+    pTarget->SendPacket(res2);
+
+    return 0;
+}
+
+int PacketProc::DO_LOGIN_SPAWN_ZONE(CPlayer* pTarget, CPacket& pReqPacket)
+{
+	st_CTS_SpawnZone req;
 	pReqPacket >> req;
 
-    req.token;
-    req.ID;
-    req.Password;
+    req.channel;
+    req.zone;
 
-	g_LogGame.DLog("AuthCode Token : %lld, ID : %s, Password : %s", req.token, req.ID.comment.c_str(), req.Password.comment.c_str());
-    
-    return ERROR_CODE::NOT_ERROR;
+    st_STC_SpawnZone res;
+	res.ret = g_ZoneManager.ReqEnterZone(pTarget, req.channel, req.zone) ? 0 : 1;
+    pTarget->SendPacket(res);
+    return 0;
 }
 

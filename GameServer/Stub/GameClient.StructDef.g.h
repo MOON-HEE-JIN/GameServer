@@ -58,9 +58,22 @@ struct st_CTS_MoveStop
 {
 	st_Vector3F		pos;
 };
+struct st_CTS_SpawnZone
+{
+	__int32		channel;
+	__int32		zone;
+};
 struct st_CTS_Teleport
 {
 	st_Vector3F		pos;
+};
+struct st_CTS_Temp001
+{
+	__int32		req;
+};
+struct st_CTS_Temp002
+{
+	__int32		req;
 };
 struct st_STC_AoiInPlayer
 {
@@ -101,6 +114,10 @@ struct st_STC_ChangeingZone
 	__int32		ret;
 	__int32		type;
 };
+struct st_STC_Complete_Login
+{
+	__int32		ret;
+};
 struct st_STC_ConnectInfo
 {
 	st_ConnectInfo		info;
@@ -129,10 +146,22 @@ struct st_STC_OtherMoveStart
 	st_Vector3F		pos;
 	st_Vector3F		dir;
 };
+struct st_STC_SpawnZone
+{
+	__int32		ret;
+};
 struct st_STC_Teleport
 {
 	__int32		ret;
 	st_Vector3F		pos;
+};
+struct st_STC_Temp001
+{
+	__int32		ret;
+};
+struct st_STC_Temp002
+{
+	__int32		ret;
 };
 
 } // namespace Rpc::GameClient

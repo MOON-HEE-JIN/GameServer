@@ -13,6 +13,9 @@ void ClientToGameServerStub<Object,Packet>::InitRegisterFuncPointer()
 	m_mapGAMEProc[GAME::MOVESTOP] = std::bind(&ClientToGameServerStub::DO_GAME_MOVESTOP, this, std::placeholders::_1, std::placeholders::_2);
 	m_mapGAMEProc[GAME::TELEPORT] = std::bind(&ClientToGameServerStub::DO_GAME_TELEPORT, this, std::placeholders::_1, std::placeholders::_2);
 	m_mapLOGINProc[LOGIN::AUTHCODE] = std::bind(&ClientToGameServerStub::DO_LOGIN_AUTHCODE, this, std::placeholders::_1, std::placeholders::_2);
+	m_mapLOGINProc[LOGIN::TEMP_001] = std::bind(&ClientToGameServerStub::DO_LOGIN_TEMP_001, this, std::placeholders::_1, std::placeholders::_2);
+	m_mapLOGINProc[LOGIN::TEMP_002] = std::bind(&ClientToGameServerStub::DO_LOGIN_TEMP_002, this, std::placeholders::_1, std::placeholders::_2);
+	m_mapLOGINProc[LOGIN::SPAWN_ZONE] = std::bind(&ClientToGameServerStub::DO_LOGIN_SPAWN_ZONE, this, std::placeholders::_1, std::placeholders::_2);
 }
 template<typename Object, typename Packet>
 void ClientToGameServerStub<Object,Packet>::DO_GAME_Proc(int type, Object* pTarget, Packet& cPacket)

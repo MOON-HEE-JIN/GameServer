@@ -41,12 +41,6 @@ bool CNetServer::OnClientJoin(CSession* pSession)
 		return false;
 	}
 	
-	//pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-
-	st_STC_ConnectInfo pack;
-	pack.info.ID = PlayerHandle;
-
-	pPlayer->SendPacket(pack);
 	return true;
 }
 

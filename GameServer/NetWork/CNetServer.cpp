@@ -58,7 +58,7 @@ void CNetServer::OnDisconnect(CSession* pSession)
 
 		EnqueueChangeJob(pPlayer->GetChannel(), pPlayer->GetZoneID(), z);
 #else
-		ZONE_ENTER_JOB job(pPlayer, pPlayer->GetChannel(), pPlayer->GetZoneID(), true);
+		ZONE_ENTER_JOB job(pPlayer, eZONESTATUS::RELEASE, pPlayer->GetChannel(), pPlayer->GetZoneID());
 		CZoneBasic* pZone = g_ZoneManager.GetZone(pPlayer->GetChannel(), pPlayer->GetZoneID());
 		if (pZone == nullptr)
 		{

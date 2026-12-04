@@ -8,11 +8,10 @@
 class CEntityVector
 {
 public:
-	CEntityVector() {};
-	~CEntityVector() {};
+	CEntityVector() { };
+	~CEntityVector() { };
 
 private:
-	int m_iKeyType;
 	std::vector<CEntity*> m_vec;
 	std::unordered_map<CEntity*, int> m_map;
 
@@ -20,7 +19,7 @@ public:
 	const std::vector<CEntity*>& GetVector() { return m_vec; }
 
 	int GetSize() { return static_cast<int>(m_vec.size()); }
-
+	
 	bool AddEntity(CEntity* pEntity)
 	{
 		if (pEntity == nullptr || m_map.find(pEntity) != m_map.end())

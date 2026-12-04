@@ -225,11 +225,6 @@ int PacketProc::DO_LOGIN_AUTHCODE(CPlayer* pTarget, CPacket& pReqPacket)
 	// 역직렬화한 토큰으로 로그인 존에서 월드 이동을 요청한다.
 	if (!g_Net.AddAuthCodePlayer(req.token, pTarget))
 		return ERROR_CODE::PLAYER_ID;
-    /*
-	// 일단 0채널 MainWorld(Zone 1)로 이동 추후 에 패킷 으로 채널 존 을 받아 이동 로그인 단계 에서
-	if (!g_ZoneManager.ReqEnterZone(pTarget, 0, 1))
-		return ERROR_CODE::ZONE_ID;
-    */
 
 	st_STC_AuthCode res;
     res.ret = 0;
@@ -262,7 +257,7 @@ int PacketProc::DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket)
     res2.ret = 0;
     pTarget->SendPacket(res2);
 
-	pTarget->SetLoginComplete();
+	  pTarget->SetLoginComplete();
     return 0;
 }
 
@@ -274,8 +269,8 @@ int PacketProc::DO_LOGIN_SPAWN_ZONE(CPlayer* pTarget, CPacket& pReqPacket)
     req.channel;
     req.zone;
 
-	if (pTarget->GetLoginComplete() == false)
-		return 1;
+	  if (pTarget->GetLoginComplete() == false)
+		  return 1;
 
     st_STC_SpawnZone res;
     res.ret = 0; 

@@ -162,7 +162,7 @@ bool CZoneManager::ReqEnterLoginZone(CPlayer* pPlayer, int Channel)
 #else
 	pPlayer->SetZoneStatus(eZONESTATUS::ENTER);
 
-	ZONE_ENTER_JOB job(pPlayer, Channel, 0);
+	ZONE_ENTER_JOB job(pPlayer, eZONESTATUS::ENTER, Channel, 0);
 
 	if (!pZone->EnqueueEnterQueue(job))
 	{
@@ -214,7 +214,7 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 
 	pPlayer->SetZoneStatus(eZONESTATUS::LEAVE);
 
-	ZONE_ENTER_JOB job(pPlayer, Channel, ToZone);
+	ZONE_ENTER_JOB job(pPlayer, eZONESTATUS::ENTER, Channel, ToZone);
 
 	if(pPreZone->LeaveZone(pPlayer) == false)
 		goto FAILD_ENTER_ZONE;
@@ -222,7 +222,8 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 	if (!TryChangeZone(pPlayer->GetSessionHandle(), pToZone->GetProcID()))
 		goto FAILD_ENTER_ZONE;
 	
-	pToZone->EnqueueEnterQueue(job);
+	if(!pToZone->EnqueueEnterQueue(job))
+		goto FAILD_ENTER_ZONE;
 #endif // __ZONE_HANDOFF__
 
 	return true;

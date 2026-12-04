@@ -59,14 +59,14 @@ typedef struct st_ChangeZoneJob
 typedef struct st_EnterZoneJob
 {
 	CPlayer* pPlayer;
+	eZONESTATUS type;
 	int Channel;
 	int ZoneID;
-	bool bRelease;
-
+	
 	st_EnterZoneJob()
-		: pPlayer(nullptr), Channel(0), ZoneID(0), bRelease(false){};
-	st_EnterZoneJob(CPlayer* _pPlayer, int _Channel, int _ZoneID, bool _bRelease = false)
-		: pPlayer(_pPlayer), Channel(_Channel), ZoneID(_ZoneID), bRelease(_bRelease){};
+		: pPlayer(nullptr), type(eZONESTATUS::ENTER), Channel(0), ZoneID(0){};
+	st_EnterZoneJob(CPlayer* _pPlayer, eZONESTATUS _type, int _Channel, int _ZoneID)
+		: pPlayer(_pPlayer), type(_type), Channel(_Channel), ZoneID(_ZoneID){};
 }ZONE_ENTER_JOB;
 
 typedef struct st_GridPos

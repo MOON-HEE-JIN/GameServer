@@ -24,6 +24,7 @@ private:
 	int m_PlayerHandle;									// Player 전체 에 대한 handle
 	__int64 m_iiAuthCode = 0;								// Auth Token(dbo.UserAccounts 의 AccountID (private key)
 	std::atomic<bool> m_bRelease;						// 삭제 처리중
+	bool m_bLoginComplete = false;						// 로그인 완료 상태
 
 	CZoneBase* m_pZone;
 private:
@@ -40,10 +41,12 @@ public:
 	virtual int GetID() { return m_PlayerHandle; }
 	bool GetRelease() { return m_bRelease.load(); }
 	__int64 GetAuth() { return m_iiAuthCode; }
+	bool GetLoginComplete() { return m_bLoginComplete; }
 
 	void SetRelease();
 	void SetZone(CZoneBase* pZone) { m_pZone = pZone; }
 	void SetAuth(__int64 token) { m_iiAuthCode = token; }
+	void SetLoginComplete() { m_bLoginComplete = true; }
 public:
 	void SendPacket(CPacket& pPacket) { SendPacket(&pPacket); }
 	void SendPacket(CPacket* pPacket);

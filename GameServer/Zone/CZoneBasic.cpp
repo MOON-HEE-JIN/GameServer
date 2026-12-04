@@ -10,17 +10,18 @@
 using namespace Rpc::GameClient;
 
 
+void SendZoneChangeResult(CPlayer* pPlayer, int ret, int channel, int zone, const st_Vector3F& spawn)
+{
+	st_STC_ChangeZone packet{};
+	packet.ret = ret;
+	packet.channel = channel;
+	packet.zone = zone;
+	packet.spawn = spawn;
+	pPlayer->SendPacket(packet);
+}
+
 namespace
 {
-	void SendZoneChangeResult(CPlayer* pPlayer, int ret, int channel, int zone, const st_Vector3F& spawn)
-	{
-		st_STC_ChangeZone packet{};
-		packet.ret = ret;
-		packet.channel = channel;
-		packet.zone = zone;
-		packet.spawn = spawn;
-		pPlayer->SendPacket(packet);
-	}
 
 	class CZoneJobRef
 	{
@@ -262,10 +263,19 @@ void CZoneBasic::EnterZoneProcess()
 		CZoneJobRef jobRef(pPlayer);
 
 		// Player가 종료 중이면 전환 예약을 되돌린 뒤 관련 작업을 버린다.
-		if (pPlayer->GetRelease() && job.bRelease)
+		if (pPlayer->GetRelease() && job.type == eZONESTATUS::RELEASE)
 		{
-			LeaveZone(pPlayer);
+			if (!ReleaseZonePlayer(pPlayer))
+			{
+				g_LogServer.ELog("Error Release Zone Channel:%d Zone:%d", GetChannel(), GetZoneID());
+			}
 			g_Net.FreePlayer(pPlayer);
+			continue;
+		}
+		
+		if (job.type == eZONESTATUS::LEAVE)
+		{
+			UnregisterPlayer(pPlayer);
 			continue;
 		}
 
@@ -275,8 +285,11 @@ void CZoneBasic::EnterZoneProcess()
 		{
 		case CZoneBasic::TransferResult::Failed:
 		{
-			ZONE_ENTER_JOB job(pPlayer, pPlayer->GetChannel(), pPlayer->GetZoneID(), true);
-			EnqueueEnterQueue(job);
+			SubCount();
+			g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
+
+			g_LogServer.ELog("Zone enter failed. Player:%d To:%d/%d",
+				pPlayer->GetID(), job.Channel, job.ZoneID);
 		}
 			break;
 		case CZoneBasic::TransferResult::Completed:
@@ -330,7 +343,20 @@ bool CZoneBasic::LeaveZone(CPlayer* pPlayer)
 	return LeaveForTransfer(pPlayer, nullptr) != TransferResult::Failed;
 }
 
+bool CZoneBasic::ReleaseZonePlayer(CPlayer* pPlayer)
+{
+	return ReleaseForTransfer(pPlayer, nullptr) != TransferResult::Failed;
+}
+
 CZoneBasic::TransferResult CZoneBasic::LeaveForTransfer(CPlayer* player, CZoneBasic* destination)
+{
+	if (!player || !UnregisterPlayer(player))
+		return TransferResult::Failed;
+	player->MoveStop(player->GetPosition());
+	return TransferResult::Completed;
+}
+
+CZoneBasic::TransferResult CZoneBasic::ReleaseForTransfer(CPlayer* player, CZoneBasic* destination)
 {
 	if (!player || !UnregisterPlayer(player))
 		return TransferResult::Failed;
@@ -382,6 +408,7 @@ bool CZoneBasic::TryEnterZone()
 void CZoneBasic::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
 {
 	int nLoop = m_vecEntitys.GetSize();
+
 	const std::vector<CEntity*>& m_vecPlayers = m_vecEntitys.GetVector();
 	for (int i = 0; i < nLoop; i++)
 	{

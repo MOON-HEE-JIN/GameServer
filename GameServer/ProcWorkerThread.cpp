@@ -235,8 +235,10 @@ void CProcWorker::Proc()
         CPlayer* pPlayer = g_Net.GetPlayer(job.PlayerHandle, job.SessionHandle);
         if (pPlayer == nullptr)
             continue;
+        
         if (pPlayer->GetZoneStatus() != eZONESTATUS::STABLE)
         {
+SEND_ERROR_PACKET:
             st_STC_ChangeingZone res;
             res.ret = ERROR_CODE::ZONE_CHANEING;
             res.type = job.type;
@@ -244,11 +246,15 @@ void CProcWorker::Proc()
             pPlayer->SendPacket(res);
             continue;
         }
+
         auto it = m_gridZones.find({ pPlayer->GetZoneID(), pPlayer->GetChannel() });
-        if (it == m_gridZones.end())
-            continue;
-        if (CGrid* grid = it->second->GetGrid(pPlayer->GetRoutingGridID()))
-            grid->EnqueueProcJob(job);
+        if(it == m_gridZones.end())
+			goto SEND_ERROR_PACKET;
+		CGrid* pGrid = it->second->GetGrid(pPlayer->GetRoutingGridID());
+		if (pGrid == nullptr)
+			goto SEND_ERROR_PACKET;
+
+        pGrid->EnqueueProcJob(job);
     }
 }
 
@@ -260,7 +266,10 @@ void CProcWorker::LoginProc()
         CPlayer* pPlayer = g_Net.GetPlayer(job.PlayerHandle, job.SessionHandle);
         if (pPlayer == nullptr)
             continue;
-        if (pPlayer->GetZoneStatus() != eZONESTATUS::STABLE)
+        
+        // 월드 입장 후 로그인 큐에 남아 있던 패킷은 다시 로그인 처리하지 않는다.
+        if (pPlayer->GetZoneStatus() != eZONESTATUS::STABLE
+            || pPlayer->GetZoneID() != 0)
         {
             st_STC_ChangeingZone res;
             res.ret = ERROR_CODE::ZONE_CHANEING;
@@ -269,9 +278,7 @@ void CProcWorker::LoginProc()
             pPlayer->SendPacket(res);
             continue;
         }
-        // 월드 입장 후 로그인 큐에 남아 있던 패킷은 다시 로그인 처리하지 않는다.
-        if (pPlayer->GetZoneID() != 0)
-            continue;
+        
         m_pPacketProc->DO_LOGIN_Proc(job.type, pPlayer, job.packet);
     }
 }

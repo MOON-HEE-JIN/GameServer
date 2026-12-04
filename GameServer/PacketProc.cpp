@@ -63,11 +63,21 @@ int PacketProc::DO_ERROR_RESULT(CPlayer* pTarget, int ret, int type)
 		pTarget->SendPacket(e);
 		break;
 	}
+	case GAME::CHANGEZONE:
+	{
+		st_STC_ChangeZone e{};
+		e.ret = ret;
+		e.channel = pTarget->GetChannel();
+		e.zone = pTarget->GetZoneID();
+		e.spawn = pTarget->GetPosition();
+		pTarget->SendPacket(e);
+		break;
+	}
     default:
     {
         CPacket pack;
         // header + returnvalue
-        pack << type << 4 << ret;
+        pack << type << static_cast<int>(sizeof(ret)) << ret;
         pTarget->SendPacket(&pack);
         break;
     }
@@ -247,6 +257,7 @@ int PacketProc::DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket)
     res2.ret = 0;
     pTarget->SendPacket(res2);
 
+	  pTarget->SetLoginComplete();
     return 0;
 }
 
@@ -258,9 +269,14 @@ int PacketProc::DO_LOGIN_SPAWN_ZONE(CPlayer* pTarget, CPacket& pReqPacket)
     req.channel;
     req.zone;
 
+	  if (pTarget->GetLoginComplete() == false)
+		  return 1;
+
     st_STC_SpawnZone res;
-	res.ret = g_ZoneManager.ReqEnterZone(pTarget, req.channel, req.zone) ? 0 : 1;
+    res.ret = 0; 
     pTarget->SendPacket(res);
+
+    g_ZoneManager.ReqEnterZone(pTarget, req.channel, req.zone);
     return 0;
 }
 

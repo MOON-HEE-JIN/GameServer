@@ -21,6 +21,8 @@ public:
 	~CZone_Login();
 public:
 	virtual void Process() {};
+	TransferResult EnterZone(CPlayer* pPlayer) override;
+
 private:
 	CRITICAL_SECTION cs;
 };

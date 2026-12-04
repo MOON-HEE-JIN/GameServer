@@ -6,6 +6,8 @@
 #include "../CUtill/CEntityManagmentVector.h"
 #include "../GameServerDef.h"
 
+void SendZoneChangeResult(CPlayer* pPlayer, int ret, int channel, int zone, const st_Vector3F& spawn);
+
 class CZoneBasic : public CZoneBase
 {
 public:
@@ -31,6 +33,8 @@ public:
 	virtual void Process();
 
 	bool LeaveZone(CPlayer* pPlayer);
+	bool ReleaseZonePlayer(CPlayer* pPlayer);
+
 	virtual bool PushMoveVector(CEntity* pEntity) { return false; }
 	virtual void PopMoveVector(CEntity* pEntity) {}
 	virtual st_Vector3F GetSpawnPos() { return m_stSpawnPos; };
@@ -49,6 +53,7 @@ protected:
 	enum class TransferResult { Failed, Completed, PendingGrid };
 	virtual TransferResult EnterZone(CPlayer* pPlayer);
 	virtual TransferResult LeaveForTransfer(CPlayer* player, CZoneBasic* destination);
+	virtual TransferResult ReleaseForTransfer(CPlayer* player, CZoneBasic* destination);
 	bool RegisterPlayer(CPlayer* pPlayer);
 	bool UnregisterPlayer(CPlayer* player);
 };

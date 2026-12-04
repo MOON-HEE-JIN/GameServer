@@ -413,10 +413,6 @@ void CGrid::EntityJobRun()
 
 void CGrid::OnSpawnGrid(CEntity* pEntity)
 {
-	if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
-		static_cast<CPlayer*>(pEntity)->GetRelease())
-		return;
-
 	// Grid와 Tile 등록이 모두 성공한 경우에만 Spawn 완료 상태를 공개한다.
 	if (!OnEnterGrid(pEntity))
 	{
@@ -453,6 +449,13 @@ bool CGrid::OnEnterGrid(CEntity* pEntity)
 	if (!AddPlayer(pEntity))
 	{
 		g_LogGame.ELog("ERROR Duplicate EnterGrid Entity:%d", pEntity->GetID());
+		return false;
+	}
+
+	if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
+		static_cast<CPlayer*>(pEntity)->GetRelease())
+	{
+		RemovePlayer(pEntity);
 		return false;
 	}
 
@@ -683,10 +686,12 @@ void CGrid::RemoveMoveVector(CEntity* pEntity)
 void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 {
 	CPlayer* pPlayer = g_Net.GetPlayer(job.PlayerHandle, job.SessionHandle);
-	if (!pPlayer || pPlayer->GetZoneID() != m_parent->GetZoneID() ||
-		pPlayer->GetChannel() != m_parent->GetChannel())
+	if (pPlayer == nullptr)
 		return;
-	if (pPlayer->GetZoneStatus() != eZONESTATUS::STABLE)
+
+	if (pPlayer->GetZoneStatus() != eZONESTATUS::STABLE
+		|| pPlayer->GetZoneID() != m_parent->GetZoneID()
+		|| pPlayer->GetChannel() != m_parent->GetChannel())
 	{
 		st_STC_ChangeingZone res;
 		res.ret = ERROR_CODE::ZONE_CHANEING;
@@ -695,7 +700,7 @@ void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 		pPlayer->SendPacket(res);
 		return;
 	}
-
+	
 	int RoutingGridID = pPlayer->GetRoutingGridID();
 	if (RoutingGridID != m_iID)
 	{
@@ -708,6 +713,12 @@ void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 		{
 			g_LogGame.ELog("ERROR MessageRerouting Player:%d RouteGrid:%d OwnerGrid:%d",
 				pPlayer->GetID(), RoutingGridID, pPlayer->GetGridID());
+			
+			st_STC_ChangeingZone res;
+			res.ret = ERROR_CODE::ZONE_CHANEING;
+			res.type = job.type;
+
+			pPlayer->SendPacket(res);
 		}
 		return;
 	}

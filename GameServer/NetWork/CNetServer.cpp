@@ -36,8 +36,6 @@ bool CNetServer::OnClientJoin(CSession* pSession)
 		pSession->SetConnectPlayerHandle(-1);
 		FreePlayer(pPlayer);
 		
-		m_iPlayerConnectCount.fetch_sub(1);
-
 		return false;
 	}
 	
@@ -58,14 +56,17 @@ void CNetServer::OnDisconnect(CSession* pSession)
 
 		EnqueueChangeJob(pPlayer->GetChannel(), pPlayer->GetZoneID(), z);
 #else
-		ZONE_ENTER_JOB job(pPlayer, pPlayer->GetChannel(), pPlayer->GetZoneID(), true);
+		ZONE_ENTER_JOB job(pPlayer, eZONESTATUS::RELEASE, pPlayer->GetChannel(), pPlayer->GetZoneID());
 		CZoneBasic* pZone = g_ZoneManager.GetZone(pPlayer->GetChannel(), pPlayer->GetZoneID());
 		if (pZone == nullptr)
 		{
 			g_LogServer.ELog("Error Disconnect Zone Not Found. Channel:%d Zone:%d", pPlayer->GetChannel(), pPlayer->GetZoneID());
 			return;
 		}
-		pZone->EnqueueEnterQueue(job);
+		if(!pZone->EnqueueEnterQueue(job))
+		{
+			g_LogServer.ELog("Error Disconnect Zone Enqueue. Channel:%d Zone:%d", pPlayer->GetChannel(), pPlayer->GetZoneID());
+		}
 #endif
 	}
 }

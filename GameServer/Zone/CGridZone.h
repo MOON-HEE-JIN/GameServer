@@ -29,6 +29,8 @@ public:
 protected:
 	TransferResult EnterZone(CPlayer* pPlayer) override;
 	TransferResult LeaveForTransfer(CPlayer* player, CZoneBasic* destination) override;
+	TransferResult ReleaseForTransfer(CPlayer* player, CZoneBasic* destination) override;
+
 	void InitGrids(int width, int height, int gridColumns, int gridRows);
 	std::vector<std::unique_ptr<CGrid>> m_vecGrids;
 

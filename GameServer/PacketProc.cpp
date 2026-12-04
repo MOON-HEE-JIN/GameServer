@@ -63,11 +63,21 @@ int PacketProc::DO_ERROR_RESULT(CPlayer* pTarget, int ret, int type)
 		pTarget->SendPacket(e);
 		break;
 	}
+	case GAME::CHANGEZONE:
+	{
+		st_STC_ChangeZone e{};
+		e.ret = ret;
+		e.channel = pTarget->GetChannel();
+		e.zone = pTarget->GetZoneID();
+		e.spawn = pTarget->GetPosition();
+		pTarget->SendPacket(e);
+		break;
+	}
     default:
     {
         CPacket pack;
         // header + returnvalue
-        pack << type << 4 << ret;
+        pack << type << static_cast<int>(sizeof(ret)) << ret;
         pTarget->SendPacket(&pack);
         break;
     }

@@ -36,8 +36,6 @@ bool CNetServer::OnClientJoin(CSession* pSession)
 		pSession->SetConnectPlayerHandle(-1);
 		FreePlayer(pPlayer);
 		
-		m_iPlayerConnectCount.fetch_sub(1);
-
 		return false;
 	}
 	

@@ -10,17 +10,18 @@
 using namespace Rpc::GameClient;
 
 
+void SendZoneChangeResult(CPlayer* pPlayer, int ret, int channel, int zone, const st_Vector3F& spawn)
+{
+	st_STC_ChangeZone packet{};
+	packet.ret = ret;
+	packet.channel = channel;
+	packet.zone = zone;
+	packet.spawn = spawn;
+	pPlayer->SendPacket(packet);
+}
+
 namespace
 {
-	void SendZoneChangeResult(CPlayer* pPlayer, int ret, int channel, int zone, const st_Vector3F& spawn)
-	{
-		st_STC_ChangeZone packet{};
-		packet.ret = ret;
-		packet.channel = channel;
-		packet.zone = zone;
-		packet.spawn = spawn;
-		pPlayer->SendPacket(packet);
-	}
 
 	class CZoneJobRef
 	{

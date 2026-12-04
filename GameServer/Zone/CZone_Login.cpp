@@ -29,12 +29,7 @@ CZoneBasic::TransferResult CZone_Login::EnterZone(CPlayer* pPlayer)
 	pPlayer->SetZoneID(GetChannel(), GetZoneID());
 	pPlayer->SetZone(this);
 
-	st_STC_ChangeZone packet{};
-	packet.ret = 0;
-	packet.channel = pPlayer->GetChannel();
-	packet.zone = pPlayer->GetZoneID();
-	packet.spawn = m_stSpawnPos;
-	pPlayer->SendPacket(packet);
+	SendZoneChangeResult(pPlayer, 0, pPlayer->GetChannel(), pPlayer->GetZoneID(), m_stSpawnPos);
 
 	return TransferResult::Completed;
 }

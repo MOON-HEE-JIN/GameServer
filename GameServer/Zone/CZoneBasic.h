@@ -6,6 +6,8 @@
 #include "../CUtill/CEntityManagmentVector.h"
 #include "../GameServerDef.h"
 
+void SendZoneChangeResult(CPlayer* pPlayer, int ret, int channel, int zone, const st_Vector3F& spawn);
+
 class CZoneBasic : public CZoneBase
 {
 public:

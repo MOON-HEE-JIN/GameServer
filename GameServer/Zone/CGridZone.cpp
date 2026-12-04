@@ -72,13 +72,13 @@ CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneB
 	if (!player)
 		return TransferResult::Failed;
 
+	ZONE_ENTER_JOB job(player, eZONESTATUS::LEAVE, GetChannel(), GetZoneID());
+	if (!EnqueueEnterQueue(job))
+		return TransferResult::Failed;
+
 	CGrid* grid = GetGrid(player->GetRoutingGridID());
 
 	if (grid == nullptr)
-		return TransferResult::Failed;
-
-	ZONE_ENTER_JOB job(player, eZONESTATUS::LEAVE, GetChannel(), GetZoneID());
-	if (!EnqueueEnterQueue(job))
 		return TransferResult::Failed;
 
 	grid->EnqueueLeave(player, destination);

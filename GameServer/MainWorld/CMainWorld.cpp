@@ -3,6 +3,10 @@
 #include "../NetWork/CNetServer.h"
 #include "../Log/CLog.h"
 #include "../CUtill/CUtill.h"
+#include "../Stub/GameClient.StructDef.g.h"
+#include "../Stub/GameClient.EnumDef.g.h"
+
+using namespace Rpc::GameClient;
 
 // MainWorld(1024, 1024)를 X/Y 방향 4 * 4 Grid로 나눈다.
 // 각 Grid(256, 256)는 4 * 4 Tile(64, 64)을 관리한다.
@@ -72,6 +76,13 @@ void CMainWorld::MessageRouting(std::vector<PROC_MSG>& vec)
 		{
 			g_LogGame.ELog("ERROR MessageRouting Player:%d RouteGrid:%d OwnerGrid:%d",
 				pPlayer->GetID(), RoutingGridID, pPlayer->GetGridID());
+
+			st_STC_ChangeingZone res;
+			res.ret = ERROR_CODE::ZONE_CHANEING;
+			res.type = vec[i].type;
+
+			pPlayer->SendPacket(res);
+			
 			continue;
 		}
 		pGrid->EnqueueProcJob(vec[i]);

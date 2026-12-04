@@ -252,6 +252,7 @@ int PacketProc::DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket)
     res2.ret = 0;
     pTarget->SendPacket(res2);
 
+	pTarget->SetLoginComplete();
     return 0;
 }
 
@@ -263,9 +264,14 @@ int PacketProc::DO_LOGIN_SPAWN_ZONE(CPlayer* pTarget, CPacket& pReqPacket)
     req.channel;
     req.zone;
 
+	if (pTarget->GetLoginComplete() == false)
+		return 1;
+
     st_STC_SpawnZone res;
-	res.ret = g_ZoneManager.ReqEnterZone(pTarget, req.channel, req.zone) ? 0 : 1;
+    res.ret = 0; 
     pTarget->SendPacket(res);
+
+    g_ZoneManager.ReqEnterZone(pTarget, req.channel, req.zone);
     return 0;
 }
 

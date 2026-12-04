@@ -65,7 +65,10 @@ void CNetServer::OnDisconnect(CSession* pSession)
 			g_LogServer.ELog("Error Disconnect Zone Not Found. Channel:%d Zone:%d", pPlayer->GetChannel(), pPlayer->GetZoneID());
 			return;
 		}
-		pZone->EnqueueEnterQueue(job);
+		if(!pZone->EnqueueEnterQueue(job))
+		{
+			g_LogServer.ELog("Error Disconnect Zone Enqueue. Channel:%d Zone:%d", pPlayer->GetChannel(), pPlayer->GetZoneID());
+		}
 #endif
 	}
 }

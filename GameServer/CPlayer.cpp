@@ -17,6 +17,7 @@ void CPlayer::Init(SESSION_HANDLE sessionID, int handle, int Channel, int Zone)
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
 	m_iPendingGridID.store(-1, std::memory_order_relaxed);
+	m_bLoginComplete = false;
 
 	AddVarRef();
 }
@@ -35,6 +36,7 @@ void CPlayer::Clear()
 	m_iPendingGridID.store(-1, std::memory_order_relaxed);
 
 	m_bRelease.store(false);
+	m_bLoginComplete = false;
 }
 
 void CPlayer::AddVarRef()

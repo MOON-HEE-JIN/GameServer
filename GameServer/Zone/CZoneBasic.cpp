@@ -264,7 +264,10 @@ void CZoneBasic::EnterZoneProcess()
 		// Player가 종료 중이면 전환 예약을 되돌린 뒤 관련 작업을 버린다.
 		if (pPlayer->GetRelease() && job.type == eZONESTATUS::RELEASE)
 		{
-			ReleaseZonePlayer(pPlayer);
+			if (!ReleaseZonePlayer(pPlayer))
+			{
+				g_LogServer.ELog("Error Release Zone Channel:%d Zone:%d", GetChannel(), GetZoneID());
+			}
 			g_Net.FreePlayer(pPlayer);
 			continue;
 		}

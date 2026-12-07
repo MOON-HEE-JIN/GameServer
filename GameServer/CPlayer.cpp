@@ -16,7 +16,9 @@ void CPlayer::Init(SESSION_HANDLE sessionID, int handle, int Channel, int Zone)
 	m_bRelease.store(false);
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
+#ifdef __GRID_HANDOFF__
 	m_iPendingGridID.store(-1, std::memory_order_relaxed);
+#endif
 	m_bLoginComplete = false;
 
 	AddVarRef();
@@ -33,7 +35,9 @@ void CPlayer::Clear()
 	m_iiAuthCode = 0;
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
+#ifdef __GRID_HANDOFF__
 	m_iPendingGridID.store(-1, std::memory_order_relaxed);
+#endif
 
 	m_bRelease.store(false);
 	m_bLoginComplete = false;

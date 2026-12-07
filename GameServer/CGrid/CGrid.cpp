@@ -194,7 +194,11 @@ void CGrid::EntityMoveRun()
 				continue;
 			}
 			// 다른 Grid 전환은 순회 종료 후 기존 Move Vector를 안전하게 수정하도록 지연한다.
+#ifdef __GRID_HANDOFF__
 			m_vecGridTransfer.push_back({ vec[i], pNewGrid, pCurTile, curTilePos });
+#else
+			m_vecGridTransfer.push_back({ vec[i], pNewGrid, pCurTile });
+#endif
 		}
 	}
 
@@ -214,6 +218,7 @@ void CGrid::EntityMoveRun()
 
 		// 실제 Grid 등록이 잠시 비더라도 패킷은 대상 Grid로 계속 라우팅한다.
 		// 대상 Grid는 TRANSFER_IN 완료 전 패킷을 deferred queue에 보관한다.
+#ifdef __GRID_HANDOFF__
 		transfer.pEntity->BeginGridTransfer(transfer.pNewGrid->GetID());
 
 		if (!transfer.pSourceTile->RemovePlayer(transfer.pEntity))
@@ -231,9 +236,89 @@ void CGrid::EntityMoveRun()
 		transfer.pNewGrid->PushEntityJob(
 			EGRID_MSG_TYPE::GRID_MSG_TRANSFER_IN, transfer.pEntity, m_iID,
 			transfer.SourceTile, st_Vector3F{});
+#else
+		transfer.pEntity->AddQueRef();
+		if (transfer.pSourceTile->RemovePlayer(transfer.pEntity))
+		{
+			if (DetachPlayer(transfer.pEntity))
+			{
+				transfer.pEntity->SetGridID(transfer.pNewGrid->GetID());
+				transfer.pNewGrid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_ENTER, transfer.pEntity);
+			}
+			else
+				transfer.pSourceTile->AddPlayer(transfer.pEntity);
+		}
+		transfer.pEntity->ReleaseQueRef();
+#endif
 	}
 }
 
+bool CGrid::ProcessLeaveJob(st_GridJob& msg)
+{
+	CEntity* pEntity = msg.pEntity;
+	CPlayer* player = static_cast<CPlayer*>(pEntity);
+#ifdef __GRID_HANDOFF__
+	int GridID = pEntity->GetRoutingGridID();
+#else
+	int GridID = pEntity->GetGridID();
+#endif
+	if (GridID != m_iID)
+	{
+		CGrid* pRoutingGrid = m_parent->GetGrid(GridID);
+		if (pRoutingGrid != nullptr)
+		{
+			pRoutingGrid->EnqueueLeave(player, msg.destination);
+		}
+		else if (msg.destination || !(pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
+			static_cast<CPlayer*>(pEntity)->GetRelease() && pEntity->GetGridID() < 0))
+		{
+			if (msg.destination)
+				msg.destination->SubCount();
+			g_LogGame.ELog("ERROR Leave Route Entity:%d Route:%d Grid:%d",
+				pEntity->GetID(), GridID, pEntity->GetGridID());
+			if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
+				g_Net.PlayerDisConnect(static_cast<CPlayer*>(pEntity)->GetSessionHandle());
+		}
+		return true;
+	}
+
+	// A transfer job may already be queued but not registered in this Grid yet.
+#ifdef __GRID_HANDOFF__
+	if (pEntity->GetGridID() != m_iID)
+#else
+	if (!m_vecPlayer.Contains(pEntity))
+#endif
+	{
+		m_deferredEntity.push_back(msg);
+		return false;
+	}
+
+	pEntity->StopMovement();
+	if (!OnLeaveGrid(pEntity, pEntity->GetTilePos()))
+	{
+		if (msg.destination)
+			msg.destination->SubCount();
+		g_Net.PlayerDisConnect(player->GetSessionHandle());
+		return true;
+	}
+
+#ifdef __ZONE_HANDOFF__
+	if (CZoneBasic* destination = msg.destination)
+	{
+		ZONE_CHANGE_JOB ack(eZONESTATUS::LEAVE, player,
+			destination->GetChannel(), destination->GetZoneID(),
+			m_parent->GetChannel(), m_parent->GetZoneID(), true, true);
+		if (!destination->Enqueue(ack))
+		{
+			destination->SubCount();
+			g_Net.PlayerDisConnect(player->GetSessionHandle());
+		}
+	}
+#endif
+	return true;
+}
+
+#ifdef __GRID_HANDOFF__
 void CGrid::EntityJobRun()
 {
 	// Jobs deferred during a Grid handoff keep their existing queue reference.
@@ -264,59 +349,8 @@ void CGrid::EntityJobRun()
 		}
 			break;
 		case EGRID_MSG_TYPE::GRID_MSG_LEAVE:
-		{
-			CPlayer* player = static_cast<CPlayer*>(pEntity);
-			int routingGridID = pEntity->GetRoutingGridID();
-			if (routingGridID != m_iID)
-			{
-				CGrid* pRoutingGrid = m_parent->GetGrid(routingGridID);
-				if (pRoutingGrid != nullptr)
-				{
-					pRoutingGrid->EnqueueLeave(player, msg.destination);
-				}
-				else if (msg.destination || !(pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
-					static_cast<CPlayer*>(pEntity)->GetRelease() && pEntity->GetGridID() < 0))
-				{
-					if (msg.destination)
-						msg.destination->SubCount();
-					g_LogGame.ELog("ERROR Leave Route Entity:%d Route:%d Grid:%d",
-						pEntity->GetID(), routingGridID, pEntity->GetGridID());
-					if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
-						g_Net.PlayerDisConnect(static_cast<CPlayer*>(pEntity)->GetSessionHandle());
-				}
-				break;
-			}
-
-			// A transfer job may already be queued but not registered in this Grid yet.
-			if (pEntity->GetGridID() != m_iID)
-			{
-				m_deferredEntity.push_back(msg);
+			if (!ProcessLeaveJob(msg))
 				continue;
-			}
-
-			pEntity->StopMovement();
-			if (!OnLeaveGrid(pEntity, pEntity->GetTilePos()))
-			{
-				if (msg.destination)
-					msg.destination->SubCount();
-				g_Net.PlayerDisConnect(player->GetSessionHandle());
-				break;
-			}
-
-#ifdef __ZONE_HANDOFF__
-			if (CZoneBasic* destination = msg.destination)
-			{
-				ZONE_CHANGE_JOB ack(eZONESTATUS::LEAVE, player,
-					destination->GetChannel(), destination->GetZoneID(),
-					m_parent->GetChannel(), m_parent->GetZoneID(), true, true);
-				if (!destination->Enqueue(ack))
-				{
-					destination->SubCount();
-					g_Net.PlayerDisConnect(player->GetSessionHandle());
-				}
-			}
-#endif
-		}
 			break;
 		case EGRID_MSG_TYPE::GRID_MSG_TRANSFER_IN:
 		{
@@ -412,6 +446,91 @@ void CGrid::EntityJobRun()
 		pEntity->ReleaseQueRef();
 	}
 }
+#else
+void CGrid::EntityEnterJobRun()
+{
+	// Jobs deferred during a Grid handoff keep their existing queue reference.
+	int deferredLoop = static_cast<int>(m_deferredEntity.size());
+	for (int i = 0; i < deferredLoop; i++)
+	{
+		m_queueEntityEnters.Push(m_deferredEntity.front());
+		m_deferredEntity.pop_front();
+	}
+
+	st_GridJob msg;
+	while (m_queueEntityEnters.POP(msg))
+	{
+		CEntity* pEntity = msg.pEntity;
+		if (pEntity == nullptr)
+			continue;
+
+		switch (msg.type)
+		{
+		case EGRID_MSG_TYPE::GRID_MSG_SPAWN:
+		{
+			OnSpawnGrid(pEntity);
+		}
+		break;
+		case EGRID_MSG_TYPE::GRID_MSG_ENTER:
+		{
+			if (!OnTransferGrid(pEntity))
+			{
+				pEntity->ClearGridID(m_iID);
+				g_LogGame.ELog("ERROR Grid Enter Entity:%d Grid:%d", pEntity->GetID(), m_iID);
+				if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
+					g_Net.PlayerDisConnect(static_cast<CPlayer*>(pEntity)->GetSessionHandle());
+			}
+		}
+			break;
+		case EGRID_MSG_TYPE::GRID_MSG_LEAVE:
+			if (!ProcessLeaveJob(msg))
+				continue;
+			break;
+		case EGRID_MSG_TYPE::GRID_MSG_TELEPORT:
+		{
+			if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
+				static_cast<CPlayer*>(pEntity)->GetRelease())
+			{
+				pEntity->ClearGridID(m_iID);
+				break;
+			}
+
+			if (OnEnterGrid(pEntity))
+			{
+				// 등록 직후 연결 종료와 경합한 경우 대상 Grid에 고아 Entity를 남기지 않는다.
+				if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
+					static_cast<CPlayer*>(pEntity)->GetRelease())
+				{
+					OnLeaveGrid(pEntity, pEntity->GetTilePos());
+					break;
+				}
+
+				if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
+				{
+					st_STC_Teleport res{};
+					res.ret = ERROR_CODE::NOT_ERROR;
+					res.pos = pEntity->GetPosition();
+					static_cast<CPlayer*>(pEntity)->SendPacket(res);
+				}
+			}
+			else
+			{
+				pEntity->ClearGridID(m_iID);
+				if (!static_cast<CPlayer*>(pEntity)->GetRelease())
+					g_Net.PlayerDisConnect(static_cast<CPlayer*>(pEntity)->GetSessionHandle());
+			}
+		}
+			break;
+		default:
+			g_LogGame.ELog("ERROR msg Change Grid type: %d", msg.type);
+			break;
+		}
+
+		// EnqueueEntityJob 에서 획득한 작업 참조를 반환한다.
+		pEntity->ReleaseQueRef();
+	}
+}
+#endif
 
 void CGrid::OnSpawnGrid(CEntity* pEntity)
 {
@@ -486,6 +605,16 @@ bool CGrid::OnEnterGrid(CEntity* pEntity)
 
 bool CGrid::OnLeaveGrid(CEntity* pEntity, const COORDINATE& sourceTile)
 {
+	if (!DetachFromTile(pEntity, sourceTile))
+		return false;
+#ifndef __GRID_HANDOFF__
+	pEntity->ClearGridID(m_iID);
+#endif
+	return true;
+}
+
+bool CGrid::DetachFromTile(CEntity* pEntity, const COORDINATE& sourceTile)
+{
 	// 비동기 작업에 저장한 Tile을 사용해 실제 소유 Tile에서 제거한다.
 	COORDINATE tilePos = sourceTile;
 	if (tilePos.X < 0 || tilePos.Z < 0)
@@ -495,7 +624,11 @@ bool CGrid::OnLeaveGrid(CEntity* pEntity, const COORDINATE& sourceTile)
 		return false;
 
 	bool bTileRemoved = pTile->RemovePlayer(pEntity);
+#ifdef __GRID_HANDOFF__
 	bool bGridRemoved = RemovePlayer(pEntity);
+#else
+	bool bGridRemoved = DetachPlayer(pEntity);
+#endif
 
 	if (!bTileRemoved || !bGridRemoved)
 	{
@@ -518,7 +651,11 @@ bool CGrid::OnTransferGrid(CEntity* pEntity)
 	if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
 		static_cast<CPlayer*>(pEntity)->GetRelease())
 	{
+#ifdef __GRID_HANDOFF__
 		pEntity->CompleteGridTransfer();
+#else
+		pEntity->ClearGridID(m_iID);
+#endif
 		return true;
 	}
 
@@ -543,14 +680,19 @@ bool CGrid::OnTransferGrid(CEntity* pEntity)
 		static_cast<CPlayer*>(pEntity)->GetRelease())
 	{
 		OnLeaveGrid(pEntity, pEntity->GetTilePos());
+#ifdef __GRID_HANDOFF__
 		pEntity->CompleteGridTransfer();
+#endif
 		return true;
 	}
 
+#ifdef __GRID_HANDOFF__
 	pEntity->CompleteGridTransfer();
+#endif
 	return true;
 }
 
+#ifdef __GRID_HANDOFF__
 void CGrid::OnTransferRollback(CEntity* pEntity, const COORDINATE& sourceTile)
 {
 	if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER &&
@@ -628,6 +770,7 @@ void CGrid::OnTeleportRollback(CEntity* pEntity, const COORDINATE& sourceTile,
 	}
 }
 
+#endif
 void CGrid::Init(int id, CGridZone* pParent)
 {
 	m_iID = id;
@@ -651,6 +794,7 @@ void CGrid::RerouteProcJob(PROC_MSG& job)
 	m_queueReroutedProc.Push(job);
 }
 
+#ifdef __GRID_HANDOFF__
 void CGrid::PushEntityJob(int type, CEntity* pEntity, int sourceGridID,
 	const COORDINATE& sourceTile, const st_Vector3F& sourcePosition)
 {
@@ -658,13 +802,19 @@ void CGrid::PushEntityJob(int type, CEntity* pEntity, int sourceGridID,
 	m_queueEntity.Push({ type, pEntity, sourceGridID, sourceTile, sourcePosition });
 }
 
+#endif
 void CGrid::EnqueueLeave(CPlayer* player, CZoneBasic* destination)
 {
 	player->AddQueRef();
+#ifdef __GRID_HANDOFF__
 	m_queueEntity.Push({ EGRID_MSG_TYPE::GRID_MSG_LEAVE, player, m_iID,
 		COORDINATE(-1, -1), st_Vector3F{}, destination });
+#else
+	m_queueEntityEnters.Push({ EGRID_MSG_TYPE::GRID_MSG_LEAVE, player, destination });
+#endif
 }
 
+#ifdef __GRID_HANDOFF__
 void CGrid::EnqueueEntityJob(
 	int type, CEntity* pEntity, int sourceGridID, const COORDINATE& sourceTile,
 	const st_Vector3F& sourcePosition)
@@ -675,6 +825,16 @@ void CGrid::EnqueueEntityJob(
 	PushEntityJob(type, pEntity, sourceGridID, sourceTile, sourcePosition);
 }
 
+#else
+void CGrid::EnqueueEntityJob(int type, CEntity* pEntity)
+{
+	if (pEntity == nullptr)
+		return;
+	pEntity->AddQueRef();
+	m_queueEntityEnters.Push({ type, pEntity });
+}
+
+#endif
 bool CGrid::AddMoveVector(CEntity* pEntity)
 {
 	return m_vecMove.AddEntity(pEntity);
@@ -703,10 +863,14 @@ void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 		return;
 	}
 	
-	int RoutingGridID = pPlayer->GetRoutingGridID();
-	if (RoutingGridID != m_iID)
+#ifdef __GRID_HANDOFF__
+	int GridID = pPlayer->GetRoutingGridID();
+#else
+	int GridID = pPlayer->GetGridID();
+#endif
+	if (GridID != m_iID)
 	{
-		CGrid* pRoutingGrid = m_parent->GetGrid(RoutingGridID);
+		CGrid* pRoutingGrid = m_parent->GetGrid(GridID);
 		if (pRoutingGrid != nullptr)
 		{
 			pRoutingGrid->RerouteProcJob(job);
@@ -714,7 +878,7 @@ void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 		else
 		{
 			g_LogGame.ELog("ERROR MessageRerouting Player:%d RouteGrid:%d OwnerGrid:%d",
-				pPlayer->GetID(), RoutingGridID, pPlayer->GetGridID());
+				pPlayer->GetID(), GridID, pPlayer->GetGridID());
 			
 			st_STC_ChangeingZone res;
 			res.ret = ERROR_CODE::ZONE_CHANEING;
@@ -726,7 +890,11 @@ void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 	}
 
 	// 패킷 목적지는 이미 대상 Grid지만 실제 컨테이너 등록은 아직 진행 중이다.
+#ifdef __GRID_HANDOFF__
 	if (pPlayer->GetGridID() != m_iID)
+#else
+	if (!m_vecPlayer.Contains(pPlayer))
+#endif
 	{
 		if (rerouted)
 			m_deferredReroutedProc.push_back(job);
@@ -769,7 +937,11 @@ void CGrid::ProcessPacket()
 
 void CGrid::Update()
 {
+#ifdef __GRID_HANDOFF__
 	EntityJobRun();
+#else
+	EntityEnterJobRun();
+#endif
 	EntityMoveRun();
 
 	// 등록 Tile 개수는 vector 자체를 기준으로 순회해 중복 카운트 상태를 제거한다.
@@ -789,13 +961,20 @@ bool CGrid::AddPlayer(CEntity* pEntity)
 
 bool CGrid::RemovePlayer(CEntity* pEntity)
 {
-	if (!m_vecPlayer.RemoveEntity(pEntity))
+	if (!DetachPlayer(pEntity))
 		return false;
 	
-	m_vecMove.RemoveEntity(pEntity);
 	// 소유 Grid 제거 후 패킷 라우팅이 이전 Grid로 되돌아가지 않도록 ID를 비운다.
 	pEntity->ClearGridID(m_iID);
 
+	return true;
+}
+
+bool CGrid::DetachPlayer(CEntity* pEntity)
+{
+	if (!m_vecPlayer.RemoveEntity(pEntity))
+		return false;
+	m_vecMove.RemoveEntity(pEntity);
 	return true;
 }
 

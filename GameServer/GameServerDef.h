@@ -1,4 +1,5 @@
 ﻿#pragma once
+// #define __GRID_HANDOFF__
 #include "GameServerEnumDef.h"
 #include <string>
 

@@ -70,12 +70,16 @@ void CMainWorld::MessageRouting(std::vector<PROC_MSG>& vec)
 		if (pPlayer == nullptr)
 			continue;
 
-		int RoutingGridID = pPlayer->GetRoutingGridID();
-		CGrid* pGrid = GetGrid(RoutingGridID);
+#ifdef __GRID_HANDOFF__
+		int GridID = pPlayer->GetRoutingGridID();
+#else
+		int GridID = pPlayer->GetGridID();
+#endif
+		CGrid* pGrid = GetGrid(GridID);
 		if (pGrid == nullptr)
 		{
 			g_LogGame.ELog("ERROR MessageRouting Player:%d RouteGrid:%d OwnerGrid:%d",
-				pPlayer->GetID(), RoutingGridID, pPlayer->GetGridID());
+				pPlayer->GetID(), GridID, pPlayer->GetGridID());
 
 			st_STC_ChangeingZone res;
 			res.ret = ERROR_CODE::ZONE_CHANEING;

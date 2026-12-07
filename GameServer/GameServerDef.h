@@ -4,6 +4,8 @@
 
 class CPlayer;
 
+// #define __ZONE_HANDOFF__
+
 #define ProcLoginThreadCnt 1
 #define ProcMainThreadCnt 2
 #define ProcSubThreadCnt 2
@@ -35,6 +37,7 @@ typedef struct st_Log
 	}
 }LOG_JOB;
 
+#ifdef __ZONE_HANDOFF__
 typedef struct st_ChangeZoneJob
 {
 	eZONESTATUS type;			// Job Type
@@ -55,6 +58,7 @@ typedef struct st_ChangeZoneJob
 
 	st_ChangeZoneJob(const st_ChangeZoneJob&) = default;
 }ZONE_CHANGE_JOB;
+#else
 
 typedef struct st_EnterZoneJob
 {
@@ -68,6 +72,7 @@ typedef struct st_EnterZoneJob
 	st_EnterZoneJob(CPlayer* _pPlayer, eZONESTATUS _type, int _Channel, int _ZoneID)
 		: pPlayer(_pPlayer), type(_type), Channel(_Channel), ZoneID(_ZoneID){};
 }ZONE_ENTER_JOB;
+#endif
 
 typedef struct st_GridPos
 {

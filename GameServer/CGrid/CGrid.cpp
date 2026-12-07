@@ -303,6 +303,7 @@ void CGrid::EntityJobRun()
 				break;
 			}
 
+#ifdef __ZONE_HANDOFF__
 			if (CZoneBasic* destination = msg.destination)
 			{
 				ZONE_CHANGE_JOB ack(eZONESTATUS::LEAVE, player,
@@ -314,6 +315,7 @@ void CGrid::EntityJobRun()
 					g_Net.PlayerDisConnect(player->GetSessionHandle());
 				}
 			}
+#endif
 		}
 			break;
 		case EGRID_MSG_TYPE::GRID_MSG_TRANSFER_IN:

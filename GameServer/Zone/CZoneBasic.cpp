@@ -44,6 +44,7 @@ CZoneBasic::~CZoneBasic()
 {
 }
 
+#ifdef __ZONE_HANDOFF__
 void CZoneBasic::ChangeZoneProcess()
 {
 	ZONE_CHANGE_JOB job;
@@ -250,6 +251,7 @@ void CZoneBasic::ChangeZoneProcess()
 		}
 	}
 }
+#else
 
 void CZoneBasic::EnterZoneProcess()
 {
@@ -302,6 +304,7 @@ void CZoneBasic::EnterZoneProcess()
 		}
 	}
 }
+#endif
 
 void CZoneBasic::Process()
 {
@@ -343,10 +346,12 @@ bool CZoneBasic::LeaveZone(CPlayer* pPlayer)
 	return LeaveForTransfer(pPlayer, nullptr) != TransferResult::Failed;
 }
 
+#ifndef __ZONE_HANDOFF__
 bool CZoneBasic::ReleaseZonePlayer(CPlayer* pPlayer)
 {
 	return ReleaseForTransfer(pPlayer, nullptr) != TransferResult::Failed;
 }
+#endif
 
 CZoneBasic::TransferResult CZoneBasic::LeaveForTransfer(CPlayer* player, CZoneBasic* destination)
 {
@@ -356,6 +361,7 @@ CZoneBasic::TransferResult CZoneBasic::LeaveForTransfer(CPlayer* player, CZoneBa
 	return TransferResult::Completed;
 }
 
+#ifndef __ZONE_HANDOFF__
 CZoneBasic::TransferResult CZoneBasic::ReleaseForTransfer(CPlayer* player, CZoneBasic* destination)
 {
 	if (!player || !UnregisterPlayer(player))
@@ -363,7 +369,9 @@ CZoneBasic::TransferResult CZoneBasic::ReleaseForTransfer(CPlayer* player, CZone
 	player->MoveStop(player->GetPosition());
 	return TransferResult::Completed;
 }
+#endif
 
+#ifdef __ZONE_HANDOFF__
 bool CZoneBasic::Enqueue(ZONE_CHANGE_JOB& job)
 {
 	if (!m_bActive.load() || job.pPlayer == nullptr)
@@ -373,6 +381,7 @@ bool CZoneBasic::Enqueue(ZONE_CHANGE_JOB& job)
 	m_queue.Enqueue(std::move(job));
 	return true;
 }
+#else
 
 bool CZoneBasic::EnqueueEnterQueue(ZONE_ENTER_JOB& job)
 {
@@ -383,6 +392,7 @@ bool CZoneBasic::EnqueueEnterQueue(ZONE_ENTER_JOB& job)
 	m_queueEnter.Enqueue(std::move(job));
 	return true;
 }
+#endif
 
 bool CZoneBasic::TryPush(CPlayer* pPlayer)
 {

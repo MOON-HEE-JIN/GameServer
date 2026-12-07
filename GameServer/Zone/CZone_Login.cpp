@@ -29,7 +29,9 @@ CZoneBasic::TransferResult CZone_Login::EnterZone(CPlayer* pPlayer)
 	pPlayer->SetZoneID(GetChannel(), GetZoneID());
 	pPlayer->SetZone(this);
 
+#ifndef __ZONE_HANDOFF__
 	SendZoneChangeResult(pPlayer, 0, pPlayer->GetChannel(), pPlayer->GetZoneID(), m_stSpawnPos);
+#endif
 
 	return TransferResult::Completed;
 }

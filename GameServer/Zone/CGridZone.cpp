@@ -50,10 +50,10 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 #else
 	if (grid == nullptr)
 		return TransferResult::Failed;
-#endif
 	ZONE_ENTER_JOB job(player, eZONESTATUS::LEAVE, GetChannel(), GetZoneID());
 	if(!EnqueueEnterQueue(job))
 		return TransferResult::Failed;
+#endif
 
 #ifdef __ZONE_HANDOFF__
 	if (grid)
@@ -67,6 +67,7 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 	return TransferResult::Completed;
 }
 
+#ifndef __ZONE_HANDOFF__
 CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneBasic* destination)
 {
 	if (!player)
@@ -84,6 +85,7 @@ CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneB
 	grid->EnqueueLeave(player, destination);
 	return TransferResult::PendingGrid;
 }
+#endif
 
 void CGridZone::InitGrids(int width, int height, int gridColumns, int gridRows)
 {

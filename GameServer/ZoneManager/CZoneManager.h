@@ -56,5 +56,7 @@ public:
 
 };
 
+#ifdef __ZONE_HANDOFF__
 bool EnqueueChangeJob(int id, int zone, ZONE_CHANGE_JOB& job);
+#endif
 extern CZoneManager g_ZoneManager;

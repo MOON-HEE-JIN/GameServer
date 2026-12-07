@@ -148,7 +148,7 @@ int CEntity::MoveStart(st_Vector3F goal, st_Vector3F dir)
 		m_eMoveState = eMOVESTATE::STOPPED;
 		m_stGoalPosition = m_stPosition;
 		m_stDirVector.Zero();
-		return ERROR_CODE::NOT_FIND_PID;
+		return ERROR_CODE::MOVE_REGISTERATION_FAILED;
 	}
 
 	m_iMoveRevision.store(s_iMoveRevision.fetch_add(1, std::memory_order_acq_rel) + 1,

@@ -82,7 +82,7 @@ void CMainWorld::MessageRouting(std::vector<PROC_MSG>& vec)
 				pPlayer->GetID(), GridID, pPlayer->GetGridID());
 
 			st_STC_ChangeingZone res;
-			res.ret = ERROR_CODE::ZONE_CHANEING;
+			res.ret = ERROR_CODE::GRID_NOT_FOUND;
 			res.type = vec[i].type;
 
 			pPlayer->SendPacket(res);

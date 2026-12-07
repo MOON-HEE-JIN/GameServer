@@ -764,7 +764,7 @@ void CGrid::OnTeleportRollback(CEntity* pEntity, const COORDINATE& sourceTile,
 	if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
 	{
 		st_STC_Teleport res{};
-		res.ret = ERROR_CODE::NOT_EQUAL_POSITION;
+		res.ret = ERROR_CODE::TELEPROT_FAILED;
 		res.pos = sourcePosition;
 		static_cast<CPlayer*>(pEntity)->SendPacket(res);
 	}
@@ -881,7 +881,7 @@ void CGrid::ProcessProcJob(PROC_MSG& job, bool rerouted)
 				pPlayer->GetID(), GridID, pPlayer->GetGridID());
 			
 			st_STC_ChangeingZone res;
-			res.ret = ERROR_CODE::ZONE_CHANEING;
+			res.ret = ERROR_CODE::GRID_NOT_FOUND;
 			res.type = job.type;
 
 			pPlayer->SendPacket(res);

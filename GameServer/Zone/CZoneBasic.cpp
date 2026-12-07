@@ -115,7 +115,7 @@ void CZoneBasic::ChangeZoneProcess()
 						if (pToZone != nullptr)
 							pToZone->SubCount();
 						pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-						SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
+						SendZoneChangeResult(pPlayer, ERROR_CODE::ZONE_TRANSFER_FAILED,
 							job.toID, job.toZone, st_Vector3F{});
 					}
 				}
@@ -123,7 +123,7 @@ void CZoneBasic::ChangeZoneProcess()
 				{
 					// Zone Enter 실패
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
+					SendZoneChangeResult(pPlayer, ERROR_CODE::ZONE_FULL,
 						job.toID, job.toZone, st_Vector3F{});
 				}
 			}
@@ -139,7 +139,7 @@ void CZoneBasic::ChangeZoneProcess()
 					if (bRet)
 						SubCount();
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
+					SendZoneChangeResult(pPlayer, ERROR_CODE::ZONE_TRANSFER_FAILED,
 						job.toID, job.toZone, st_Vector3F{});
 				}
 			}
@@ -154,7 +154,7 @@ void CZoneBasic::ChangeZoneProcess()
 				{
 					SubCount();
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
+					SendZoneChangeResult(pPlayer, ERROR_CODE::ZONE_TRANSFER_FAILED,
 						job.toID, job.toZone, st_Vector3F{});
 					break;
 				}
@@ -210,7 +210,7 @@ void CZoneBasic::ChangeZoneProcess()
 						break;
 					}
 					pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
-					SendZoneChangeResult(pPlayer, ERROR_CODE::NOT_FIND_PID,
+					SendZoneChangeResult(pPlayer, ERROR_CODE::ZONE_TRANSFER_FAILED,
 						job.toID, job.toZone, st_Vector3F{});
 				}
 			}

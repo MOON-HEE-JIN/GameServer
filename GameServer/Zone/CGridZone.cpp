@@ -1,6 +1,6 @@
 ﻿#include "CGridZone.h"
 #include "../Log/CLog.h"
-
+#include "../Stub/GameClient.EnumDef.g.h"
 static constexpr int DEFAULT_TILE_SIZE = 64;
 
 CZoneBasic::TransferResult CGridZone::EnterZone(CPlayer* pPlayer)
@@ -175,6 +175,12 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 	}
 	pPlayer->SetPosition(pos);
 	pPlayer->SetGridID(pNewGrid->GetID());
+	
+	Rpc::GameClient::st_STC_Teleport res{};
+	res.ret = Rpc::GameClient::ERROR_CODE::NOT_ERROR;
+	res.pos = pPlayer->GetPosition();
+	pPlayer->SendPacket(res);
+
 	pNewGrid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer);
 	pPlayer->ReleaseQueRef();
 #endif

@@ -504,14 +504,6 @@ void CGrid::EntityEnterJobRun()
 					OnLeaveGrid(pEntity, pEntity->GetTilePos());
 					break;
 				}
-
-				if (pEntity->GetEntityType() == eENTITY_TYPE::ENTITY_PLAYER)
-				{
-					st_STC_Teleport res{};
-					res.ret = ERROR_CODE::NOT_ERROR;
-					res.pos = pEntity->GetPosition();
-					static_cast<CPlayer*>(pEntity)->SendPacket(res);
-				}
 			}
 			else
 			{

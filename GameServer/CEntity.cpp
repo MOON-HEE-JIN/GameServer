@@ -29,7 +29,9 @@ void CEntity::Reset()
 	m_iMoveRevision.store(0, std::memory_order_relaxed);
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
+#ifdef __GRID_HANDOFF__
 	m_iPendingGridID.store(-1, std::memory_order_relaxed);
+#endif
 	m_stTilePos = COORDINATE(-1, -1);
     m_iRef.store(0);
     m_iMagRef.store(0);
@@ -146,7 +148,7 @@ int CEntity::MoveStart(st_Vector3F goal, st_Vector3F dir)
 		m_eMoveState = eMOVESTATE::STOPPED;
 		m_stGoalPosition = m_stPosition;
 		m_stDirVector.Zero();
-		return ERROR_CODE::NOT_FIND_PID;
+		return ERROR_CODE::MOVE_REGISTERATION_FAILED;
 	}
 
 	m_iMoveRevision.store(s_iMoveRevision.fetch_add(1, std::memory_order_acq_rel) + 1,

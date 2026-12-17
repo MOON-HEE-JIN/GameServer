@@ -33,7 +33,9 @@ protected:
 	// 실제 Grid 등록 상태와 전환 중 패킷 목적지를 분리한다.
 	// 두 값은 Proxy/Grid Thread에서 동시에 조회/갱신되므로 atomic이어야 한다.
 	std::atomic<int> m_iGridID;
+#ifdef __GRID_HANDOFF__
 	std::atomic<int> m_iPendingGridID;
+#endif
 	COORDINATE m_stTilePos;
 
 	st_Vector3F m_stPosition;
@@ -66,11 +68,13 @@ public:
 	virtual int GetID() = 0;
 	eZONESTATUS GetZoneStatus() { return m_eZoneStatus; }
 	int GetGridID() const { return m_iGridID.load(std::memory_order_acquire); }
+#ifdef __GRID_HANDOFF__
 	int GetRoutingGridID() const
 	{
 		int PendingGridID = m_iPendingGridID.load(std::memory_order_acquire);
 		return PendingGridID >= 0 ? PendingGridID : GetGridID();
 	}
+#endif
 	const COORDINATE& GetTilePos() { return m_stTilePos; }
 	st_Vector3F GetPosition() { return m_stPosition; }
 	st_Vector3F GetGoalPosition() { return m_stGoalPosition; }
@@ -89,6 +93,7 @@ public:
 		m_iGridID.compare_exchange_strong(expectedID, -1,
 			std::memory_order_acq_rel, std::memory_order_acquire);
 	}
+#ifdef __GRID_HANDOFF__
 	void BeginGridTransfer(int destinationGridID)
 	{
 		m_iPendingGridID.store(destinationGridID, std::memory_order_release);
@@ -97,6 +102,7 @@ public:
 	{
 		m_iPendingGridID.store(-1, std::memory_order_release);
 	}
+#endif
 	void SetTilePos(COORDINATE& coord) { m_stTilePos = coord; }
 	void SetPosition(st_Vector3F pos) { m_stPosition = pos; }
 	void StopMovement();

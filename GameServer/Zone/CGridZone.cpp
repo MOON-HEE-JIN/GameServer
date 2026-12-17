@@ -1,6 +1,6 @@
 ﻿#include "CGridZone.h"
 #include "../Log/CLog.h"
-
+#include "../Stub/GameClient.EnumDef.g.h"
 static constexpr int DEFAULT_TILE_SIZE = 64;
 
 CZoneBasic::TransferResult CGridZone::EnterZone(CPlayer* pPlayer)
@@ -32,7 +32,11 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 	if (!player)
 		return TransferResult::Failed;
 
+#ifdef __GRID_HANDOFF__
 	CGrid* grid = GetGrid(player->GetRoutingGridID());
+#else
+	CGrid* grid = GetGrid(player->GetGridID());
+#endif
 	
 #ifdef __ZONE_HANDOFF__
 	if (!grid)
@@ -50,10 +54,10 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 #else
 	if (grid == nullptr)
 		return TransferResult::Failed;
-#endif
 	ZONE_ENTER_JOB job(player, eZONESTATUS::LEAVE, GetChannel(), GetZoneID());
 	if(!EnqueueEnterQueue(job))
 		return TransferResult::Failed;
+#endif
 
 #ifdef __ZONE_HANDOFF__
 	if (grid)
@@ -67,6 +71,7 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 	return TransferResult::Completed;
 }
 
+#ifndef __ZONE_HANDOFF__
 CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneBasic* destination)
 {
 	if (!player)
@@ -76,7 +81,11 @@ CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneB
 	if (!EnqueueEnterQueue(job))
 		return TransferResult::Failed;
 
+#ifdef __GRID_HANDOFF__
 	CGrid* grid = GetGrid(player->GetRoutingGridID());
+#else
+	CGrid* grid = GetGrid(player->GetGridID());
+#endif
 
 	if (grid == nullptr)
 		return TransferResult::Failed;
@@ -84,6 +93,7 @@ CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneB
 	grid->EnqueueLeave(player, destination);
 	return TransferResult::PendingGrid;
 }
+#endif
 
 void CGridZone::InitGrids(int width, int height, int gridColumns, int gridRows)
 {
@@ -138,6 +148,7 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 	if (pCurGrid == nullptr || pNewGrid == nullptr)
 		return false;
 
+#ifdef __GRID_HANDOFF__
 	int sourceGridID = pCurGrid->GetID();
 	COORDINATE sourceTile = pPlayer->GetTilePos();
 	st_Vector3F sourcePosition = pPlayer->GetPosition();
@@ -154,6 +165,25 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 	pPlayer->SetPosition(pos);
 	pNewGrid->EnqueueEntityJob(
 		EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer, sourceGridID, sourceTile, sourcePosition);
+#else
+	pPlayer->MoveStop(pPlayer->GetPosition());
+	pPlayer->AddQueRef();
+	if (!pCurGrid->RemoveForTeleport(pPlayer))
+	{
+		pPlayer->ReleaseQueRef();
+		return false;
+	}
+	pPlayer->SetPosition(pos);
+	pPlayer->SetGridID(pNewGrid->GetID());
+	
+	Rpc::GameClient::st_STC_Teleport res{};
+	res.ret = Rpc::GameClient::ERROR_CODE::NOT_ERROR;
+	res.pos = pPlayer->GetPosition();
+	pPlayer->SendPacket(res);
+
+	pNewGrid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer);
+	pPlayer->ReleaseQueRef();
+#endif
 
 	return true;
 }

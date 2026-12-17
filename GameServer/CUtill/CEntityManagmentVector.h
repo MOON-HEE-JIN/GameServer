@@ -18,6 +18,8 @@ private:
 public:
 	const std::vector<CEntity*>& GetVector() { return m_vec; }
 
+	bool Contains(CEntity* pEntity) const { return m_map.find(pEntity) != m_map.end(); }
+
 	int GetSize() { return static_cast<int>(m_vec.size()); }
 	
 	bool AddEntity(CEntity* pEntity)

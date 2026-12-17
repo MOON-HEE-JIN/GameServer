@@ -1,8 +1,11 @@
 ﻿#pragma once
+// #define __GRID_HANDOFF__
 #include "GameServerEnumDef.h"
 #include <string>
 
 class CPlayer;
+
+// #define __ZONE_HANDOFF__
 
 #define ProcLoginThreadCnt 1
 #define ProcMainThreadCnt 2
@@ -35,6 +38,7 @@ typedef struct st_Log
 	}
 }LOG_JOB;
 
+#ifdef __ZONE_HANDOFF__
 typedef struct st_ChangeZoneJob
 {
 	eZONESTATUS type;			// Job Type
@@ -55,6 +59,21 @@ typedef struct st_ChangeZoneJob
 
 	st_ChangeZoneJob(const st_ChangeZoneJob&) = default;
 }ZONE_CHANGE_JOB;
+#else
+
+typedef struct st_EnterZoneJob
+{
+	CPlayer* pPlayer;
+	eZONESTATUS type;
+	int Channel;
+	int ZoneID;
+	
+	st_EnterZoneJob()
+		: pPlayer(nullptr), type(eZONESTATUS::ENTER), Channel(0), ZoneID(0){};
+	st_EnterZoneJob(CPlayer* _pPlayer, eZONESTATUS _type, int _Channel, int _ZoneID)
+		: pPlayer(_pPlayer), type(_type), Channel(_Channel), ZoneID(_ZoneID){};
+}ZONE_ENTER_JOB;
+#endif
 
 typedef struct st_EnterZoneJob
 {

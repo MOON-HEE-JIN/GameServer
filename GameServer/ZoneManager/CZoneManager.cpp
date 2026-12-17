@@ -228,11 +228,13 @@ bool CZoneManager::ReqEnterZone(CPlayer* pPlayer, int Channel, int ToZone)
 
 	return true;
 
+#ifndef __ZONE_HANDOFF__
 FAILD_ENTER_ZONE:
 	g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
 	pToZone->SubCount();
 	
 	return false;
+#endif
 }
 
 int CZoneManager::InitProcZoneVector(int pid, std::vector<CZoneBasic*>& vec)
@@ -353,6 +355,7 @@ void CZoneManager::Log()
 	g_LogServer.ILog("===================================================");
 }
 
+#ifdef __ZONE_HANDOFF__
 bool EnqueueChangeJob(int id, int zone, ZONE_CHANGE_JOB& job)
 {
 	if (job.pPlayer == nullptr)
@@ -364,3 +367,4 @@ bool EnqueueChangeJob(int id, int zone, ZONE_CHANGE_JOB& job)
 	
 	return pZone->Enqueue(job);
 }
+#endif

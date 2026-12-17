@@ -95,11 +95,11 @@ int PacketProc::DO_GAME_CHANGEZONE(CPlayer* pTarget, CPacket& pReqPacket)
     pReqPacket >> data;
     
     if (!g_ZoneManager.IsValidChannelZone(data.channel, data.zone))
-        return ERROR_CODE::NOT_FIND_PID;
+        return ERROR_CODE::ZONE_ID;
 
     const int prevZoneID = pTarget->GetZoneID();
     if (!g_ZoneManager.IsValidZoneID(prevZoneID))
-        return ERROR_CODE::NOT_FIND_PID;
+        return ERROR_CODE::ZONE_ID;
 
     if (pTarget->GetChannel() == data.channel && prevZoneID == data.zone)
         return ERROR_CODE::EQUAL_PID;
@@ -108,7 +108,7 @@ int PacketProc::DO_GAME_CHANGEZONE(CPlayer* pTarget, CPacket& pReqPacket)
 
     //  이동 실패
     if (!g_ZoneManager.ReqEnterZone(pTarget, data.channel, data.zone))
-        return ERROR_CODE::NOT_FIND_PID;
+        return ERROR_CODE::ZONE_TRANSFER_FAILED;
 
     // 이동 성공 패킷은 이동이 완료되고 보낸다
 
@@ -124,7 +124,7 @@ int PacketProc::DO_GAME_MOVESTART(CPlayer* pTarget, CPacket& pReqPacket)
 	if (pZone == nullptr)
 		return ERROR_CODE::ZONE_ID;
 	if (pZone->GetWidth() > 0 && pZone->GetHeight() > 0 && !pZone->CheckPos(req.goal))
-		return ERROR_CODE::NOT_EQUAL_POSITION;
+		return ERROR_CODE::POSITION_OUT_OF_BOUNDS;
 
     float dist = pTarget->GetPosition().DistanceToNSquared(req.pos);
     if (dist > POSITION_TOLERANCE * POSITION_TOLERANCE)
@@ -208,10 +208,10 @@ int PacketProc::DO_GAME_TELEPORT(CPlayer* pTarget, CPacket& pReqPacket)
 		return ERROR_CODE::ZONE_ID;
     
     if (!pZone->CheckPos(req.pos))
-		return ERROR_CODE::NOT_EQUAL_POSITION;
+		return ERROR_CODE::POSITION_OUT_OF_BOUNDS;
 
 	if (!pTarget->Teleport(req.pos))
-		return ERROR_CODE::NOT_EQUAL_POSITION;
+		return ERROR_CODE::TELEPROT_FAILED;
 
     g_LogGame.DLog("TelePort");
     return ERROR_CODE::NOT_ERROR;
@@ -224,7 +224,12 @@ int PacketProc::DO_LOGIN_AUTHCODE(CPlayer* pTarget, CPacket& pReqPacket)
 
 	// 역직렬화한 토큰으로 로그인 존에서 월드 이동을 요청한다.
 	if (!g_Net.AddAuthCodePlayer(req.token, pTarget))
-		return ERROR_CODE::PLAYER_ID;
+		return ERROR_CODE::INVALID_AUTH_CODE;
+    /*
+	// 일단 0채널 MainWorld(Zone 1)로 이동 추후 에 패킷 으로 채널 존 을 받아 이동 로그인 단계 에서
+	if (!g_ZoneManager.ReqEnterZone(pTarget, 0, 1))
+		return ERROR_CODE::ZONE_ID;
+    */
 
 	st_STC_AuthCode res;
     res.ret = 0;
@@ -257,7 +262,7 @@ int PacketProc::DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket)
     res2.ret = 0;
     pTarget->SendPacket(res2);
 
-	  pTarget->SetLoginComplete();
+  	pTarget->SetLoginComplete();
     return 0;
 }
 
@@ -269,8 +274,8 @@ int PacketProc::DO_LOGIN_SPAWN_ZONE(CPlayer* pTarget, CPacket& pReqPacket)
     req.channel;
     req.zone;
 
-	  if (pTarget->GetLoginComplete() == false)
-		  return 1;
+	if (pTarget->GetLoginComplete() == false)
+		return ERROR_CODE::LOGIN_NOT_COMPLETE;
 
     st_STC_SpawnZone res;
     res.ret = 0; 

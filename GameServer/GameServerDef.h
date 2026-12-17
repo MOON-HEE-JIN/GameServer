@@ -75,19 +75,6 @@ typedef struct st_EnterZoneJob
 }ZONE_ENTER_JOB;
 #endif
 
-typedef struct st_EnterZoneJob
-{
-	CPlayer* pPlayer;
-	eZONESTATUS type;
-	int Channel;
-	int ZoneID;
-	
-	st_EnterZoneJob()
-		: pPlayer(nullptr), type(eZONESTATUS::ENTER), Channel(0), ZoneID(0){};
-	st_EnterZoneJob(CPlayer* _pPlayer, eZONESTATUS _type, int _Channel, int _ZoneID)
-		: pPlayer(_pPlayer), type(_type), Channel(_Channel), ZoneID(_ZoneID){};
-}ZONE_ENTER_JOB;
-
 typedef struct st_GridPos
 {
 	int X;

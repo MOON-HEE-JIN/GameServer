@@ -109,9 +109,6 @@ public:
 	void DirectEnterGrid(CEntity* pEntity);
 	void DirectLeaveGrid(CEntity* pEntity) { OnLeaveGrid(pEntity, pEntity->GetTilePos()); };
 
-	void DirectEnterGrid(CEntity* pEntity);
-	void DirectLeaveGrid(CEntity* pEntity) { OnLeaveGrid(pEntity, pEntity->GetTilePos()); };
-
 	void EnqueueProcJob(PROC_MSG& msg);
 	void EnqueueLeave(CPlayer* player, CZoneBasic* destination);
 #ifdef __GRID_HANDOFF__

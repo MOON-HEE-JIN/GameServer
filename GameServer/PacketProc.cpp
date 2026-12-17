@@ -262,7 +262,7 @@ int PacketProc::DO_LOGIN_TEMP_002(CPlayer* pTarget, CPacket& pReqPacket)
     res2.ret = 0;
     pTarget->SendPacket(res2);
 
-	pTarget->SetLoginComplete();
+  	pTarget->SetLoginComplete();
     return 0;
 }
 

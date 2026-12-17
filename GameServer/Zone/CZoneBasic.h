@@ -21,6 +21,8 @@ protected:
 private:
 #ifdef __ZONE_HANDOFF__
 	CLockFreeQueue_MPSC<ZONE_CHANGE_JOB> m_queue;
+	CLockFreeQueue_MPSC<ZONE_ENTER_JOB> m_queueEnter;
+
 	std::vector<ZONE_CHANGE_JOB> m_vecChangeZoneJobDebug;
 #else
 	CLockFreeQueue_MPSC<ZONE_ENTER_JOB> m_queueEnter;

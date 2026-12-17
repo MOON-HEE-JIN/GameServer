@@ -306,6 +306,58 @@ void CZoneBasic::EnterZoneProcess()
 }
 #endif
 
+void CZoneBasic::EnterZoneProcess()
+{
+	ZONE_ENTER_JOB job;
+
+	while (m_queueEnter.TryDequeue(job))
+	{
+		CPlayer* pPlayer = job.pPlayer;
+		if (pPlayer == nullptr)
+			continue;
+		CZoneJobRef jobRef(pPlayer);
+
+		// Player가 종료 중이면 전환 예약을 되돌린 뒤 관련 작업을 버린다.
+		if (pPlayer->GetRelease() && job.type == eZONESTATUS::RELEASE)
+		{
+			if (!ReleaseZonePlayer(pPlayer))
+			{
+				g_LogServer.ELog("Error Release Zone Channel:%d Zone:%d", GetChannel(), GetZoneID());
+			}
+			g_Net.FreePlayer(pPlayer);
+			continue;
+		}
+		
+		if (job.type == eZONESTATUS::LEAVE)
+		{
+			UnregisterPlayer(pPlayer);
+			continue;
+		}
+
+		TransferResult result = EnterZone(pPlayer);
+	
+		switch (result)
+		{
+		case CZoneBasic::TransferResult::Failed:
+		{
+			SubCount();
+			g_Net.PlayerDisConnect(pPlayer->GetSessionHandle());
+
+			g_LogServer.ELog("Zone enter failed. Player:%d To:%d/%d",
+				pPlayer->GetID(), job.Channel, job.ZoneID);
+		}
+			break;
+		case CZoneBasic::TransferResult::Completed:
+			pPlayer->SetZoneStatus(eZONESTATUS::STABLE);
+			break;
+		case CZoneBasic::TransferResult::PendingGrid:
+			break;
+		default:
+			break;
+		}
+	}
+}
+
 void CZoneBasic::Process()
 {
 }
@@ -393,6 +445,16 @@ bool CZoneBasic::EnqueueEnterQueue(ZONE_ENTER_JOB& job)
 	return true;
 }
 #endif
+
+bool CZoneBasic::EnqueueEnterQueue(ZONE_ENTER_JOB& job)
+{
+	if (!m_bActive.load() || job.pPlayer == nullptr)
+		return false;
+
+	job.pPlayer->AddMagRef();
+	m_queueEnter.Enqueue(std::move(job));
+	return true;
+}
 
 bool CZoneBasic::TryPush(CPlayer* pPlayer)
 {

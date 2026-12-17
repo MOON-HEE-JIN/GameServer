@@ -1,4 +1,4 @@
-#include "GameClient.PacketEnumDef.g.h"
+﻿#include "GameClient.PacketEnumDef.g.h"
 #include "GameClient.ClientToGameServerStub.g.h"
 
 namespace Rpc::GameClient

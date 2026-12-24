@@ -23,14 +23,14 @@ private:
 	std::vector<std::vector<CTVector<AOI_ENTITY_SESSION, AOI_PLAYER_SESSION_HASH>>> m_vecPlayers;
 	std::vector<std::vector<CTVector<AOI_ENTITY_SESSION, AOI_PLAYER_SESSION_HASH>>> m_vecMonsters;
 
-	int m_iColums;
-	int m_iRow;
+	int m_iColums = 0;
+	int m_iRow = 0;
 private:
-	void EnqueueAOI_IN(int tileX, int tileZ, CEntity* pEntity, AOI_PLAYER_JOB& job);
-	void EnqueueAOI_OUT(int tileX, int tileZ, CEntity* pEntity, AOI_PLAYER_JOB& job);
+	bool IsValidTile(const COORDINATE& tile) const;
+	void EnqueueTileAOI(int tileX, int tileZ, CEntity* pEntity, const AOI_PLAYER_JOB& job);
 public:
 	void Init(int colums, int rows, CZoneBasic* parent);
 	void Update();
-	void Enqueue(AOI_JOB& job) { m_queue.Enqueue(job); }
+	bool Enqueue(AOI_JOB& job);
 
 };

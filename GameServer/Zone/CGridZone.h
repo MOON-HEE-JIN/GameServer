@@ -36,7 +36,7 @@ public:
 	void PopMoveVector(CEntity* pEntity) override;
 	void BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer = nullptr) override;
 
-	void EnqueueAOIJob(eAOIJobType type, CEntity* pEntity);
+	bool EnqueueAOIJob(eAOIJobType type, CEntity* pEntity, COORDINATE beforetile = { -1, -1 });
 protected:
 	TransferResult EnterZone(CPlayer* pPlayer) override;
 	TransferResult LeaveForTransfer(CPlayer* player, CZoneBasic* destination) override;

@@ -209,17 +209,19 @@ void CGridZone::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
 	}
 }
 
-void CGridZone::EnqueueAOIJob(eAOIJobType type, CEntity* pEntity)
+bool CGridZone::EnqueueAOIJob(eAOIJobType type, CEntity* pEntity, COORDINATE beforetile)
 {
-	pEntity->AddQueRef();
-	AOI_JOB job;
+	if (pEntity == nullptr)
+		return false;
+
+	// 이동은 목적 타일에 진입한 뒤 이전 타일 좌표를 함께 전달한다.
+	AOI_JOB job{};
 	job.type = type;
+	job.pEntity = pEntity;
+	job.tileInfo.tile = pEntity->GetTilePos();
+	job.tileInfo.beforetile = beforetile;
 
-	job.entityInfo.entityType = pEntity->GetType();
-	job.entityInfo.entityID = pEntity->GetID();
-	job.entityInfo.session = pEntity->GetSessionHandle();
-
-	m_AOIProcessor.Enqueue(job);
+	return m_AOIProcessor.Enqueue(job);
 }
 
 COORDINATE CGridZone::CalCoord(st_Vector3F pos)

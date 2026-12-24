@@ -14,8 +14,8 @@ enum class eAOIJobType
 
 struct AOI_TILE_INFO
 {
-	COORDINATE tile;
-	COORDINATE beforetile;
+	COORDINATE tile{ -1, -1 };
+	COORDINATE beforetile{ -1, -1 };
 };
 
 struct AOI_ENTITY_INFO
@@ -25,8 +25,11 @@ struct AOI_ENTITY_INFO
 	SESSION_HANDLE session;
 };
 
+class CEntity;
+
 struct AOI_JOB
 {
+	CEntity* pEntity = nullptr;
 	eAOIJobType type;
 	AOI_ENTITY_INFO entityInfo;
 	AOI_TILE_INFO tileInfo;

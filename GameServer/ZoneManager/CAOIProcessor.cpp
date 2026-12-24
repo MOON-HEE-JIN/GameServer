@@ -3,52 +3,6 @@
 #include "../Zone/CZoneBasic.h"
 #include "../NetWork/CNetServer.h"
 
-#include <set>
-
-void CAOIProcessor::EnqueueAOI_IN(int tileX, int tileZ, CEntity* pEntity, AOI_PLAYER_JOB& job)
-{
-	const std::vector<AOI_ENTITY_SESSION>& vec = m_vecPlayers[tileX][tileZ].GetVector();
-	//	AOI IN
-	int loop = vec.size();
-	for (int i = 0; i < loop; i++)
-	{
-		CEntity* pOther = g_Net.GetPlayer(vec[i].id, vec[i].session);
-		if (pOther == nullptr)
-			continue;
-		AOI_PLAYER_JOB otherjob;
-		otherjob.id = { vec[i].id, vec[i].session };
-		otherjob.type = eAOIJobType::AOI_IN;
-		otherjob.objectType = eENTITY_TYPE::ENTITY_PLAYER;
-
-		// 상대방에게 내 AOI_IN 전달
-		pOther->GetAOIManager()->Enqueue(job);
-		// 나에게 상대방의 AOI_IN 전달
-		pEntity->GetAOIManager()->Enqueue(otherjob);
-	}
-}
-
-void CAOIProcessor::EnqueueAOI_OUT(int tileX, int tileZ, CEntity* pEntity, AOI_PLAYER_JOB& job)
-{
-	const std::vector<AOI_ENTITY_SESSION>& vec = m_vecPlayers[tileX][tileZ].GetVector();
-	//	AOI OUT
-	int loop = vec.size();
-	for (int i = 0; i < loop; i++)
-	{
-		CEntity* pOther = g_Net.GetPlayer(vec[i].id, vec[i].session);
-		if (pOther == nullptr)
-			continue;
-		AOI_PLAYER_JOB otherjob;
-		otherjob.id = { vec[i].id, vec[i].session };
-		otherjob.type = eAOIJobType::AOI_OUT;
-		otherjob.objectType = eENTITY_TYPE::ENTITY_PLAYER;
-
-		// 상대방에게 내 AOI_OUT 전달
-		pOther->GetAOIManager()->Enqueue(job);
-		// 나에게 상대방의 AOI_OUT 전달
-		pEntity->GetAOIManager()->Enqueue(otherjob);
-	}
-}
-
 void CAOIProcessor::Init(int colums, int rows, CZoneBasic*parent)
 {
 	m_parent = parent;
@@ -60,127 +14,114 @@ void CAOIProcessor::Init(int colums, int rows, CZoneBasic*parent)
 		m_vecPlayers[i].resize(rows);
 }
 
+bool CAOIProcessor::IsValidTile(const COORDINATE& tile) const
+{
+	return tile.X >= 0 && tile.X < m_iColums && tile.Z >= 0 && tile.Z < m_iRow;
+}
+
+bool CAOIProcessor::Enqueue(AOI_JOB& job)
+{
+	CEntity* pEntity = job.pEntity;
+	if (pEntity == nullptr || !IsValidTile(job.tileInfo.tile))
+		return false;
+
+	if (job.type == eAOIJobType::AOI_MOVE && !IsValidTile(job.tileInfo.beforetile))
+		return false;
+
+	// 접속 종료 후에도 큐 참조를 획득한 객체에 그대로 반환한다.
+	job.entityInfo.entityType = pEntity->GetType();
+	job.entityInfo.entityID = pEntity->GetID();
+	job.entityInfo.session = pEntity->GetSessionHandle();
+	pEntity->AddQueRef();
+	m_queue.Enqueue(job);
+	return true;
+}
+
+void CAOIProcessor::EnqueueTileAOI(int tileX, int tileZ, CEntity* pEntity, const AOI_PLAYER_JOB& job)
+{
+	const std::vector<AOI_ENTITY_SESSION>& vec = m_vecPlayers[tileX][tileZ].GetVector();
+	for (const AOI_ENTITY_SESSION& other : vec)
+	{
+		// IN 처리 시 이미 타일에 등록된 자기 자신은 제외한다.
+		if (other == job.id)
+			continue;
+
+		CEntity* pOther = g_Net.GetPlayer(other.id, other.session);
+		if (pOther == nullptr)
+			continue;
+
+		pOther->GetAOIManager()->Enqueue(job);
+		if (job.type == eAOIJobType::AOI_REMOVE)
+			continue;
+
+		AOI_PLAYER_JOB otherjob;
+		otherjob.id = other;
+		otherjob.type = job.type;
+		otherjob.objectType = eENTITY_TYPE::ENTITY_PLAYER;
+		pEntity->GetAOIManager()->Enqueue(otherjob);
+	}
+}
+
 void CAOIProcessor::Update()
 {
 	AOI_JOB job;
 	int dequeueCount = 0;
 	while (dequeueCount++ < MAX_AOI_DEQUEUE_COUNT && m_queue.TryDequeue(job))
 	{
+		CEntity* pEntity = job.pEntity;
+		const COORDINATE& tile = job.tileInfo.tile;
+		const COORDINATE& beforetile = job.tileInfo.beforetile;
 		AOI_ENTITY_SESSION id{ job.entityInfo.entityID, job.entityInfo.session };
-
-		CEntity* pEntity = nullptr;
-		
-		if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_PLAYER)
-			pEntity = g_Net.GetPlayer(job.entityInfo.entityID);
-		else if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_MONSTER)
-		{
-			pEntity = nullptr;
-		}
-
-		// 접속 종료 시 AOI_REMOVE로 기존 시야 관계 정리
-		if (pEntity == nullptr && job.type != eAOIJobType::AOI_REMOVE)
-			continue;
+		auto& players = m_vecPlayers[tile.X][tile.Z];
 
 		switch (job.type)
 		{
 		case eAOIJobType::AOI_IN:
-			{
-				AOI_PLAYER_JOB aoi;
-				aoi.type = eAOIJobType::AOI_IN;
-				aoi.objectType = job.entityInfo.entityType;
-				aoi.id = { job.entityInfo.entityID, job.entityInfo.session };
-
-				for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-				{
-					int tileX = job.tileInfo.tile.X + x;
-					if (tileX < 0 || tileX >= m_iColums)
-						continue;
-					for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-					{
-						int tileZ = job.tileInfo.tile.Z + z;
-						if (tileZ < 0 || tileZ >= m_iRow)
-							continue;
-						const std::vector<AOI_ENTITY_SESSION>& vec = m_vecPlayers[tileX][tileZ].GetVector();
-						int loop = vec.size();
-						for (int i = 0; i < loop; i++)
-						{
-							CEntity* pOther = g_Net.GetPlayer(vec[i].id, vec[i].session);
-							if (pOther == nullptr)
-								continue;
-							AOI_PLAYER_JOB otherjob;
-							otherjob.id = { vec[i].id, vec[i].session};
-							otherjob.type = eAOIJobType::AOI_IN;
-							otherjob.objectType = eENTITY_TYPE::ENTITY_PLAYER;
-
-							// 상대방에게 내 AOI_IN 전달
-							pOther->GetAOIManager()->Enqueue(aoi);
-							// 나에게 상대방의 AOI_IN 전달
-							pEntity->GetAOIManager()->Enqueue(otherjob);
-						}
-					}
-				}
-				
-				bool bAdd = false;
-				
-				if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_PLAYER)
-					bAdd = m_vecPlayers[job.tileInfo.tile.X][job.tileInfo.tile.Z].Add(id);
-				else if(job.entityInfo.entityType == eENTITY_TYPE::ENTITY_MONSTER)
-					bAdd = m_vecMonsters[job.tileInfo.tile.X][job.tileInfo.tile.Z].Add(id);
-				
-				if(bAdd)
-					pEntity->AddMagRef();
-			}
-			break;
 		case eAOIJobType::AOI_OUT:
+		case eAOIJobType::AOI_REMOVE:
 		{
+			// 실제로 등록 또는 제거된 경우에만 참조 수와 시야 관계를 변경한다.
+			if (job.type == eAOIJobType::AOI_IN)
+			{
+				if (!players.Add(id))
+					break;
+				pEntity->AddMagRef();
+			}
+			else
+			{
+				if (!players.Remove(id))
+					break;
+				pEntity->ReleaseMagRef();
+			}
+
 			AOI_PLAYER_JOB aoi;
-			aoi.type = eAOIJobType::AOI_OUT;
+			aoi.type = job.type;
 			aoi.objectType = job.entityInfo.entityType;
-			aoi.id = { job.entityInfo.entityID, job.entityInfo.session };
-
-			bool bRemove = false;
-
-			if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_PLAYER)
-				bRemove = m_vecPlayers[job.tileInfo.tile.X][job.tileInfo.tile.Z].Remove(id);
-			else if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_MONSTER)
-				bRemove = m_vecMonsters[job.tileInfo.tile.X][job.tileInfo.tile.Z].Remove(id);
+			aoi.id = id;
 
 			for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
 			{
-				int tileX = job.tileInfo.tile.X + x;
-				if (tileX < 0 || tileX >= m_iColums)
-					continue;
 				for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
 				{
-					int tileZ = job.tileInfo.tile.Z + z;
-					if (tileZ < 0 || tileZ >= m_iRow)
-						continue;
-					const std::vector<AOI_ENTITY_SESSION>& vec = m_vecPlayers[tileX][tileZ].GetVector();
-					int loop = vec.size();
-					for (int i = 0; i < loop; i++)
-					{
-						CEntity* pOther = g_Net.GetPlayer(vec[i].id, vec[i].session);
-						if (pOther == nullptr)
-							continue;
-						AOI_PLAYER_JOB otherjob;
-						otherjob.id = { vec[i].id, vec[i].session };
-						otherjob.type = eAOIJobType::AOI_OUT;
-						otherjob.objectType = eENTITY_TYPE::ENTITY_PLAYER;
-
-						// 상대방에게 내 AOI_OUT 전달
-						pOther->GetAOIManager()->Enqueue(aoi);
-						// 나에게 상대방의 AOI_OUT 전달
-						pEntity->GetAOIManager()->Enqueue(otherjob);
-					}
+					COORDINATE target{ tile.X + x, tile.Z + z };
+					if (IsValidTile(target))
+						EnqueueTileAOI(target.X, target.Z, pEntity, aoi);
 				}
 			}
-
-			if(bRemove)
-				pEntity->ReleaseMagRef();
 		}
 			break;
 		case eAOIJobType::AOI_MOVE:
 		{
+			auto& beforePlayers = m_vecPlayers[beforetile.X][beforetile.Z];
+			if (!players.Add(id))
+				break;
+
+			if (!beforePlayers.Remove(id))
+			{
+				players.Remove(id);
+				break;
+			}
+
 			AOI_PLAYER_JOB aoiin;
 			aoiin.type = eAOIJobType::AOI_IN;
 			aoiin.objectType = job.entityInfo.entityType;
@@ -188,21 +129,6 @@ void CAOIProcessor::Update()
 
 			AOI_PLAYER_JOB aoiout = aoiin;
 			aoiout.type = eAOIJobType::AOI_OUT;
-
-			job.tileInfo.tile;	// 이동 후 타일 좌표
-			job.tileInfo.beforetile; // 이동 전 타일 좌표
-			
-			bool bRemove = false;
-			if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_PLAYER)
-				bRemove = m_vecPlayers[job.tileInfo.beforetile.X][job.tileInfo.beforetile.Z].Remove(id);
-			else if(job.entityInfo.entityType == eENTITY_TYPE::ENTITY_MONSTER)
-				bRemove = m_vecMonsters[job.tileInfo.beforetile.X][job.tileInfo.beforetile.Z].Remove(id);
-
-			if (!bRemove)
-			{
-				// 이전 타일에서 객체를 찾지 못하면 이동 처리 중단
-				break;
-			}
 
 			int diffX = job.tileInfo.beforetile.X - job.tileInfo.tile.X;
 			int diffZ = job.tileInfo.beforetile.Z - job.tileInfo.tile.Z;
@@ -230,7 +156,7 @@ void CAOIProcessor::Update()
 					if (tileZ < 0 || tileZ >= m_iRow)
 						continue;
 
-					EnqueueAOI_OUT(tileX, tileZ, pEntity, aoiout);
+					EnqueueTileAOI(tileX, tileZ, pEntity, aoiout);
 				}
 			}
 
@@ -246,7 +172,7 @@ void CAOIProcessor::Update()
 					if (tileZ < 0 || tileZ >= m_iRow)
 						continue;
 
-					EnqueueAOI_IN(tileX, tileZ, pEntity, aoiin);
+					EnqueueTileAOI(tileX, tileZ, pEntity, aoiin);
 				}
 			}
 
@@ -276,7 +202,7 @@ void CAOIProcessor::Update()
 					if (tileX == containsOutX)
 						continue;
 
-					EnqueueAOI_OUT(tileX, tileZ, pEntity, aoiout);
+					EnqueueTileAOI(tileX, tileZ, pEntity, aoiout);
 				}
 			}
 
@@ -294,63 +220,15 @@ void CAOIProcessor::Update()
 					if (tileX == containsInX)
 						continue;
 
-					EnqueueAOI_IN(tileX, tileZ, pEntity, aoiin);
+					EnqueueTileAOI(tileX, tileZ, pEntity, aoiin);
 				}
 			}
-
-			if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_PLAYER)
-				m_vecPlayers[job.tileInfo.tile.X][job.tileInfo.tile.Z].Add(id);
-			else if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_MONSTER)
-				m_vecMonsters[job.tileInfo.tile.X][job.tileInfo.tile.Z].Add(id);
-		}
-			break;
-		case eAOIJobType::AOI_REMOVE:
-		{
-			AOI_PLAYER_JOB aoi;
-			aoi.type = eAOIJobType::AOI_OUT;
-			aoi.objectType = job.entityInfo.entityType;
-			aoi.id = { job.entityInfo.entityID, job.entityInfo.session };
-
-			bool bRemove = false;
-
-			if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_PLAYER)
-				bRemove = m_vecPlayers[job.tileInfo.tile.X][job.tileInfo.tile.Z].Remove(id);
-			else if (job.entityInfo.entityType == eENTITY_TYPE::ENTITY_MONSTER)
-				bRemove = m_vecMonsters[job.tileInfo.tile.X][job.tileInfo.tile.Z].Remove(id);
-
-			for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-			{
-				int tileX = job.tileInfo.tile.X + x;
-				if (tileX < 0 || tileX >= m_iColums)
-					continue;
-				for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-				{
-					int tileZ = job.tileInfo.tile.Z + z;
-					if (tileZ < 0 || tileZ >= m_iRow)
-						continue;
-					const std::vector<AOI_ENTITY_SESSION>& vec = m_vecPlayers[tileX][tileZ].GetVector();
-					int loop = vec.size();
-					for (int i = 0; i < loop; i++)
-					{
-						CEntity* pOther = g_Net.GetPlayer(vec[i].id, vec[i].session);
-						if (pOther == nullptr)
-							continue;
-						
-						// 주변 플레이어에게 접속을 종료한 플레이어의 AOI_OUT 전달
-						pOther->GetAOIManager()->Enqueue(aoi);
-					}
-				}
-			}
-
-			if (bRemove)
-				pEntity->ReleaseMagRef();
 		}
 			break;
 		default:
 			break;
 		}
-		
+
 		pEntity->ReleaseQueRef();
 	}
-	
 }

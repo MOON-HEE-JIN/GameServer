@@ -40,9 +40,10 @@ protected:
 	// Shared by packet routing and grid workers.
 	std::atomic<int> m_iGridID;
 	COORDINATE m_stTilePos;
-	CAOIManager m_AOIManager;
+	CAOIManager m_AOIManager{ this };
 
 	st_Vector3F m_stPosition;
+	std::atomic<Rpc::GameClient::st_PlayerInfo> m_AOIInfo{};
 	st_Vector3F m_stGoalPosition;
 	st_Vector3F m_stDirVector;
 	eMOVESTATE m_eMoveState;
@@ -94,12 +95,16 @@ public:
 			std::memory_order_acq_rel, std::memory_order_acquire);
 	}
 	void SetTilePos(COORDINATE& coord) { m_stTilePos = coord; }
-	void SetPosition(st_Vector3F pos) { m_stPosition = pos; }
+	void SetPosition(st_Vector3F pos)
+	{
+		m_stPosition = pos;
+		m_AOIInfo.store({ m_iID, pos, m_fMoveSpeed });
+	}
 	void StopMovement();
 	int MoveStart(st_Vector3F goal, st_Vector3F dir);
 	void MoveComplete();
 	int MoveStop(st_Vector3F pos);
-
+	
 	virtual void MakeAOIInPacket(CPacket& packet) = 0;
 	virtual void MakeAOIOutPacket(CPacket& packet) = 0;
 };

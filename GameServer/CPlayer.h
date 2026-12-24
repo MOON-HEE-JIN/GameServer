@@ -25,7 +25,6 @@ private:
 
 	CZoneBase* m_pZone;
 private:
-	void SessionHandleClear() { m_SessionHandle.store(SESSION_HANDLE(-1, 0)); }
 	void Clear();
 
 public:

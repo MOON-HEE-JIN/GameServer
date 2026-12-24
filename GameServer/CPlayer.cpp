@@ -13,6 +13,7 @@ void CPlayer::Init(SESSION_HANDLE sessionID, int handle, int Channel, int Zone)
 	m_nEntityType = eENTITY_TYPE::ENTITY_PLAYER;
 	m_SessionHandle.store(sessionID);
 	m_iID = handle;
+	m_AOIInfo.store({ m_iID, m_stPosition, m_fMoveSpeed });
 	m_iChannel = Channel;
 	m_OwnerZone = Zone;
 
@@ -73,9 +74,7 @@ void CPlayer::MakeAOIInPacket(CPacket& packet)
 {
 	st_STC_AoiInPlayer aoi;
 
-	aoi.info.ID = GetID();
-	aoi.info.pos = GetPosition();
-	aoi.info.speed = GetMoveSpeed();
+	aoi.info = m_AOIInfo.load();
 
 	packet << aoi;
 }
@@ -91,7 +90,6 @@ void CPlayer::MakeAOIOutPacket(CPacket& packet)
 void CPlayer::SetRelease()
 {
 	m_bRelease.store(true);
-	SessionHandleClear();
 }
 
 void CPlayer::SendPacket(CPacket* pPacket)
@@ -110,7 +108,7 @@ bool CPlayer::Teleport(st_Vector3F pos)
 
 	if (!((CZoneBasic*)m_pZone)->Teleport(this, pos))
 	{
-		m_stPosition = originPos;
+		SetPosition(originPos);
 		return false;
 	}
 	return true;

@@ -24,7 +24,8 @@ void CEntity::Reset()
     m_eZoneStatus = eZONESTATUS::NONE;							// 현재 Zone 에 서 의 상태
 
     m_fMoveSpeed = 5.0f;
-    m_stPosition.Zero();
+    m_AOIManager.Clear();
+    SetPosition(st_Vector3F{});
     m_stGoalPosition.Zero();
     m_stDirVector.Zero();
     m_eMoveState = eMOVESTATE::STOPPED;
@@ -52,13 +53,13 @@ bool CEntity::MoveUpdate()
 	
 	if (remaindist <= speeddist)
 	{
-		m_stPosition = m_stGoalPosition;
+		SetPosition(m_stGoalPosition);
 		MoveComplete();
         return true;
     }
     else
     {
-		m_stPosition += st_Vector3F(speedDx, speedDy, speedDz);
+		SetPosition(m_stPosition + st_Vector3F(speedDx, speedDy, speedDz));
     }
 
     return false;

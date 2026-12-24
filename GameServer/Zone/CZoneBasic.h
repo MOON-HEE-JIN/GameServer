@@ -15,7 +15,9 @@ public:
 	virtual ~CZoneBasic();
 
 protected:
+	CEntityVector m_vecPlayers;
 	CEntityVector m_vecEntitys;
+
 	st_Vector3F m_stSpawnPos;
 
 private:
@@ -54,9 +56,10 @@ public:
 #else
 	bool EnqueueEnterQueue(ZONE_ENTER_JOB& job);
 #endif
-	bool TryPush(CPlayer* pPlayer);
 
+	bool TryPush(CPlayer* pPlayer);
 	bool TryEnterZone();
+	CEntity* GetEntity(int id) {return m_vecEntitys.GetEntity(id);};
 
 	virtual void BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer = nullptr);
 	virtual bool SendZoneInfo(CPlayer* pPlayer) { return true; };

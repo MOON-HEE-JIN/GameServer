@@ -312,12 +312,12 @@ void CZoneBasic::Process()
 
 bool CZoneBasic::RegisterPlayer(CPlayer* pPlayer)
 {
-	if (!pPlayer || !m_vecEntitys.AddEntity(pPlayer))
+	if (!pPlayer || !m_vecPlayers.AddEntity(pPlayer))
 		return false;
 
 	if (!TryChangeZone(pPlayer->GetSessionHandle(), GetProcID()))
 	{
-		m_vecEntitys.RemoveEntity(pPlayer);
+		m_vecPlayers.RemoveEntity(pPlayer);
 		return false;
 	}
 
@@ -334,7 +334,7 @@ CZoneBasic::TransferResult CZoneBasic::EnterZone(CPlayer* pPlayer)
 
 bool CZoneBasic::UnregisterPlayer(CPlayer* player)
 {
-	if (!m_vecEntitys.RemoveEntity(player))
+	if (!m_vecPlayers.RemoveEntity(player))
 		return false;
 	if (!SubCount())
 		g_LogServer.ELog("Zone count underflow. Channel:%d Zone:%d", GetChannel(), GetZoneID());
@@ -417,15 +417,15 @@ bool CZoneBasic::TryEnterZone()
 
 void CZoneBasic::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
 {
-	int nLoop = m_vecEntitys.GetSize();
+	int nLoop = m_vecPlayers.GetSize();
 
-	const std::vector<CEntity*>& m_vecPlayers = m_vecEntitys.GetVector();
+	const std::vector<CEntity*>& Players = m_vecPlayers.GetVector();
 	for (int i = 0; i < nLoop; i++)
 	{
-		if (m_vecPlayers[i] == pPlayer)
+		if (Players[i] == pPlayer)
 			continue;
 
-		CPlayer* pSendPlayer = dynamic_cast<CPlayer*>(m_vecPlayers[i]);
+		CPlayer* pSendPlayer = dynamic_cast<CPlayer*>(Players[i]);
 		if (pSendPlayer == nullptr)
 			continue;
 

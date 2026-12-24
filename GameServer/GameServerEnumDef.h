@@ -13,17 +13,25 @@ enum eMOVESTATE
 {
 	STOPPED,
 	MOVEING,
-	RUNNING,
+};
+
+enum class eMOVEDIR
+{
+	NONE,
+	LEFT,
+	RIGHT,
+	UP,
+	DOWN
 };
 
 enum eZONESTATUS
 {
 	NONE,
-	STABLE,		// 완료
+	STABLE,		// 존 이동 완료
 	LOGIN,
-	ENTER,		// 들어가는 중
-	LEAVE,		// 나가는 중
-	RELEASE,	// 삭제
+	ENTER,		// 존 입장 중
+	LEAVE,		// 존 퇴장 중
+	RELEASE,	// 접속 종료에 따른 객체 해제
 };
 
 enum EGRID_ADD_TYPE
@@ -47,17 +55,6 @@ enum ETILE_JOB_TYPE
 enum EGRID_MSG_TYPE
 {
 	GRID_MSG_NONE,
-	GRID_MSG_SPAWN,
-	GRID_MSG_ENTER,
 	GRID_MSG_LEAVE,
-	// Grid 소유권 변경은 대상 Grid 등록과 실패 시 원본 Grid 복구 작업으로 나눈다.
-#ifdef __GRID_HANDOFF__
-	GRID_MSG_TRANSFER_IN,
-	GRID_MSG_TRANSFER_ROLLBACK,
-#endif
-	// Teleport는 대상 Grid 등록이 끝난 뒤 응답하고, 실패 시 원본 Grid로 복구한다.
 	GRID_MSG_TELEPORT,
-#ifdef __GRID_HANDOFF__
-	GRID_MSG_TELEPORT_ROLLBACK,
-#endif
 };

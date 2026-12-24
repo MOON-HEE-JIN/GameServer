@@ -70,11 +70,7 @@ void CMainWorld::MessageRouting(std::vector<PROC_MSG>& vec)
 		if (pPlayer == nullptr)
 			continue;
 
-#ifdef __GRID_HANDOFF__
-		int GridID = pPlayer->GetRoutingGridID();
-#else
 		int GridID = pPlayer->GetGridID();
-#endif
 		CGrid* pGrid = GetGrid(GridID);
 		if (pGrid == nullptr)
 		{
@@ -92,6 +88,11 @@ void CMainWorld::MessageRouting(std::vector<PROC_MSG>& vec)
 		pGrid->EnqueueProcJob(vec[i]);
 	}
 	
+}
+
+void CMainWorld::Process()
+{
+	m_AOIProcessor.Update();
 }
 
 bool CMainWorld::SendZoneInfo(CPlayer* pPlayer)

@@ -1,5 +1,4 @@
 ﻿#pragma once
-// #define __GRID_HANDOFF__
 #include "GameServerEnumDef.h"
 #include <string>
 
@@ -75,22 +74,22 @@ typedef struct st_EnterZoneJob
 }ZONE_ENTER_JOB;
 #endif
 
-typedef struct st_GridPos
+typedef struct st_Coordinate
 {
 	int X;
 	int Z;
 
-	st_GridPos() = default;
-	st_GridPos(int _X, int _Z) : X(_X), Z(_Z) {};
+	st_Coordinate() = default;
+	st_Coordinate(int _X, int _Z) : X(_X), Z(_Z) {};
 
-	bool operator==(const st_GridPos& other) const
+	bool operator==(const st_Coordinate& other) const
 	{
 		return (X == other.X && Z == other.Z);
 	}
 
-	st_GridPos operator-(const st_GridPos& other) const
+	st_Coordinate operator-(const st_Coordinate& other) const
 	{
-		return st_GridPos(X - other.X, Z - other.Z);
+		return st_Coordinate(X - other.X, Z - other.Z);
 	}
 
 }COORDINATE;

@@ -250,11 +250,7 @@ SEND_ERROR_PACKET:
         auto it = m_gridZones.find({ pPlayer->GetZoneID(), pPlayer->GetChannel() });
         if(it == m_gridZones.end())
 			goto SEND_ERROR_PACKET;
-#ifdef __GRID_HANDOFF__
-		CGrid* pGrid = it->second->GetGrid(pPlayer->GetRoutingGridID());
-#else
 		CGrid* pGrid = it->second->GetGrid(pPlayer->GetGridID());
-#endif
 		if (pGrid == nullptr)
 			goto SEND_ERROR_PACKET;
 

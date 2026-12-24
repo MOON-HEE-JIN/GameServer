@@ -23,7 +23,7 @@ CZoneBasic::TransferResult CGridZone::EnterZone(CPlayer* pPlayer)
 		return TransferResult::Failed;
 	pPlayer->StopMovement();
 	pPlayer->SetPosition(spawnPos);
-	grid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_SPAWN, pPlayer);
+	grid->GridSpawn(pPlayer);
 	return TransferResult::PendingGrid;
 }
 
@@ -32,11 +32,7 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 	if (!player)
 		return TransferResult::Failed;
 
-#ifdef __GRID_HANDOFF__
-	CGrid* grid = GetGrid(player->GetRoutingGridID());
-#else
 	CGrid* grid = GetGrid(player->GetGridID());
-#endif
 	
 #ifdef __ZONE_HANDOFF__
 	if (!grid)
@@ -66,7 +62,8 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 		return TransferResult::PendingGrid;
 	}
 #else
-	grid->DirectLeaveGrid(player);
+	if (!grid->GridLeave(player))
+		return TransferResult::Failed;
 #endif //__ZONE_HANDOFF__
 	return TransferResult::Completed;
 }
@@ -81,11 +78,7 @@ CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneB
 	if (!EnqueueEnterQueue(job))
 		return TransferResult::Failed;
 
-#ifdef __GRID_HANDOFF__
-	CGrid* grid = GetGrid(player->GetRoutingGridID());
-#else
 	CGrid* grid = GetGrid(player->GetGridID());
-#endif
 
 	if (grid == nullptr)
 		return TransferResult::Failed;
@@ -132,6 +125,8 @@ void CGridZone::InitGrids(int width, int height, int gridColumns, int gridRows)
 			m_vecGrids[GridID]->OnRegisterTile(m_vecTiles[tileID].get());
 		}
 	}
+
+	m_AOIProcessor.Init(m_iTileCountW, m_iTileCountH, this);
 }
 
 bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
@@ -148,24 +143,6 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 	if (pCurGrid == nullptr || pNewGrid == nullptr)
 		return false;
 
-#ifdef __GRID_HANDOFF__
-	int sourceGridID = pCurGrid->GetID();
-	COORDINATE sourceTile = pPlayer->GetTilePos();
-	st_Vector3F sourcePosition = pPlayer->GetPosition();
-	pPlayer->MoveStop(sourcePosition);
-	pPlayer->BeginGridTransfer(pNewGrid->GetID());
-
-	// 대상 Grid 등록 완료 전에는 성공 응답을 보내지 않는다.
-	if (!pCurGrid->RemoveForTeleport(pPlayer))
-	{
-		pPlayer->CompleteGridTransfer();
-		return false;
-	}
-
-	pPlayer->SetPosition(pos);
-	pNewGrid->EnqueueEntityJob(
-		EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer, sourceGridID, sourceTile, sourcePosition);
-#else
 	pPlayer->MoveStop(pPlayer->GetPosition());
 	pPlayer->AddQueRef();
 	if (!pCurGrid->RemoveForTeleport(pPlayer))
@@ -183,7 +160,6 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 
 	pNewGrid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer);
 	pPlayer->ReleaseQueRef();
-#endif
 
 	return true;
 }
@@ -231,6 +207,19 @@ void CGridZone::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
 			pAOITile->EnqueueBroadCast(pPlayer, pPacket);
 		}
 	}
+}
+
+void CGridZone::EnqueueAOIJob(eAOIJobType type, CEntity* pEntity)
+{
+	pEntity->AddQueRef();
+	AOI_JOB job;
+	job.type = type;
+
+	job.entityInfo.entityType = pEntity->GetType();
+	job.entityInfo.entityID = pEntity->GetID();
+	job.entityInfo.session = pEntity->GetSessionHandle();
+
+	m_AOIProcessor.Enqueue(job);
 }
 
 COORDINATE CGridZone::CalCoord(st_Vector3F pos)

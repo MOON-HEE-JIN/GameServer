@@ -16,6 +16,8 @@ CEntity::CEntity()
 void CEntity::Reset()
 {
     m_nEntityType = eENTITY_TYPE::ENTITY_NONE;
+    m_iID = -1;
+    m_SessionHandle.store(SESSION_HANDLE());
 
     m_iChannel = 0;
     m_OwnerZone.store(0);			                			// 처리 Zone 에 대한 id
@@ -29,9 +31,6 @@ void CEntity::Reset()
 	m_iMoveRevision.store(0, std::memory_order_relaxed);
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
-#ifdef __GRID_HANDOFF__
-	m_iPendingGridID.store(-1, std::memory_order_relaxed);
-#endif
 	m_stTilePos = COORDINATE(-1, -1);
     m_iRef.store(0);
     m_iMagRef.store(0);
@@ -176,7 +175,7 @@ void CEntity::MoveComplete()
     switch (m_nEntityType)
     {
     case eENTITY_TYPE::ENTITY_PLAYER:
-        res.ID = ((CPlayer*)this)->GetID();
+        res.ID = GetID();
         break;
     default:
         break;

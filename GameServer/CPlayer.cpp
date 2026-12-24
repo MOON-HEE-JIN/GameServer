@@ -2,6 +2,9 @@
 #include "NetWork/CNetServer.h"
 #include "ZoneManager/CZoneManager.h"
 #include "Log/CLog.h"
+#include "Stub/GameClient.StructDef.g.h"
+
+using namespace Rpc::GameClient;
 
 void CPlayer::Init(SESSION_HANDLE sessionID, int handle, int Channel, int Zone)
 {
@@ -9,16 +12,13 @@ void CPlayer::Init(SESSION_HANDLE sessionID, int handle, int Channel, int Zone)
 	
 	m_nEntityType = eENTITY_TYPE::ENTITY_PLAYER;
 	m_SessionHandle.store(sessionID);
-	m_PlayerHandle = handle;
+	m_iID = handle;
 	m_iChannel = Channel;
 	m_OwnerZone = Zone;
 
 	m_bRelease.store(false);
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
-#ifdef __GRID_HANDOFF__
-	m_iPendingGridID.store(-1, std::memory_order_relaxed);
-#endif
 	m_bLoginComplete = false;
 
 	AddVarRef();
@@ -29,15 +29,12 @@ void CPlayer::Clear()
 	Reset();
 
 	m_SessionHandle.store(SESSION_HANDLE(-1, 0));
-	m_PlayerHandle = -1;
+	m_iID = -1;
 	m_iChannel = 0;
 	m_OwnerZone = 0;
 	m_iiAuthCode = 0;
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
-#ifdef __GRID_HANDOFF__
-	m_iPendingGridID.store(-1, std::memory_order_relaxed);
-#endif
 
 	m_bRelease.store(false);
 	m_bLoginComplete = false;
@@ -70,6 +67,25 @@ void CPlayer::OnRelease()
 	Clear();
 	g_Net.AddPlayerHandle(key);
 	g_LogGame.DLog("Player Handle %d ReleaseRef", key);
+}
+
+void CPlayer::MakeAOIInPacket(CPacket& packet)
+{
+	st_STC_AoiInPlayer aoi;
+
+	aoi.info.ID = GetID();
+	aoi.info.pos = GetPosition();
+	aoi.info.speed = GetMoveSpeed();
+
+	packet << aoi;
+}
+
+void CPlayer::MakeAOIOutPacket(CPacket& packet)
+{
+	st_STC_AoiOutPlayer aoi;
+
+	aoi.ID = GetID();
+	packet << aoi;
 }
 
 void CPlayer::SetRelease()

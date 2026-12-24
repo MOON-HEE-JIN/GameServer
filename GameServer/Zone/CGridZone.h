@@ -34,7 +34,6 @@ public:
 	bool Teleport(CPlayer* pPlayer, st_Vector3F pos) override;
 	bool PushMoveVector(CEntity* pEntity) override;
 	void PopMoveVector(CEntity* pEntity) override;
-	void BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer = nullptr) override;
 
 	bool EnqueueAOIJob(eAOIJobType type, CEntity* pEntity, COORDINATE beforetile = { -1, -1 });
 protected:

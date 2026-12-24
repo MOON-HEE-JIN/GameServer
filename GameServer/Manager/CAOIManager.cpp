@@ -2,8 +2,6 @@
 #include "CAOIManager.h"
 #include "../NetWork/CNetServer.h"
 
-using namespace Rpc::GameClient;
-
 CAOIManager::CAOIManager(CEntity* pOwner) : m_owner(pOwner)
 {
 }
@@ -17,9 +15,41 @@ void CAOIManager::Enqueue(const AOI_PLAYER_JOB& job)
 	m_queue.Enqueue(job);
 }
 
+void CAOIManager::Clear()
+{
+	m_queue.Clear();
+	m_observers.clear();
+}
+
+void CAOIManager::Leave()
+{
+	// 이탈 후에는 소유 Grid에서 Update를 호출하지 않으므로 기존 시야를 정리한다.
+	if (!m_observers.empty())
+	{
+		CPacket packet;
+		m_owner->MakeAOIOutPacket(packet);
+		Broadcast(&packet);
+	}
+	Clear();
+}
+
+bool CAOIManager::Send(const AOI_ENTITY_SESSION& target, CPacket* packet)
+{
+	if (g_Net.GetPlayer(target.id, target.session) == nullptr)
+		return false;
+
+	return TrySend(target.session, packet);
+}
+
+void CAOIManager::Broadcast(CPacket* packet)
+{
+	for (const auto& target : m_observers)
+		Send(target, packet);
+}
+
 void CAOIManager::Update()
 {
-	if (m_queue.IsEmpty() || m_owner == nullptr || m_owner->GetType() != eENTITY_TYPE::ENTITY_PLAYER)
+	if (m_owner == nullptr || m_owner->GetType() != eENTITY_TYPE::ENTITY_PLAYER)
 		return;
 
 	CPlayer* pOwner = static_cast<CPlayer*>(m_owner);
@@ -33,31 +63,26 @@ void CAOIManager::Update()
 		switch (job.type)
 		{
 		case eAOIJobType::AOI_IN:
+		{
+			CPacket packet;
+			m_owner->MakeAOIInPacket(packet);
+			if (Send(job.id, &packet))
+				m_observers.insert(job.id);
+		}
+			break;
 		case eAOIJobType::AOI_OUT:
 		{
-			if (g_Net.GetPlayer(job.id.id, job.id.session) == nullptr)
+			if (!m_observers.erase(job.id))
 				continue;
 
-			// 내 IN과 OUT을 큐 순서대로 상대 세션에 전송한다.
 			CPacket packet;
-			if (job.type == eAOIJobType::AOI_IN)
-				m_owner->MakeAOIInPacket(packet);
-			else
-				m_owner->MakeAOIOutPacket(packet);
-
-			TrySend(job.id.session, &packet);
+			m_owner->MakeAOIOutPacket(packet);
+			Send(job.id, &packet);
 		}
 			break;
 		case eAOIJobType::AOI_REMOVE:
-		{
-			// 접속을 종료한 상대의 ID를 내 세션에 전송한다.
-			st_STC_AoiOutPlayer res{};
-			res.ID = job.id.id;
-
-			CPacket packet;
-			packet << res;
-			TrySend(pOwner->GetSessionHandle(), &packet);
-		}
+			// 접속 종료 시 상대의 Leave에서 OUT을 전송했다.
+			m_observers.erase(job.id);
 			break;
 		default:
 			break;

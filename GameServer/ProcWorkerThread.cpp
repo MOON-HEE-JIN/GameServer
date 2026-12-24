@@ -221,6 +221,19 @@ unsigned __stdcall ProcMainWorldWorkerThread(void* arg)
         // MainWorld 는 여기서 각각 실행GridThread 로 넣어 줘야한다
         s_ProcWorker[procID]->ProxyProc();
         s_ProcWorker[procID]->ZoneProc();
+
+        const double nowtime = CUtil::GetQPCNowTime();
+        accumulatedtime += nowtime - lasttime;
+        lasttime = nowtime;
+        int nLoop = 0;
+        while (accumulatedtime >= FIXED_DELTA && nLoop < MAX_FRAME_LOOP_COUNT)
+        {
+            s_ProcWorker[procID]->ZoneUpdateByFrame();
+            accumulatedtime -= FIXED_DELTA;
+            ++nLoop;
+        }
+        if (nLoop == MAX_FRAME_LOOP_COUNT)
+            accumulatedtime = 0.0;
     }
 
     g_LogThread.ILog("=== END THREAD ProcWorkerThread ===");

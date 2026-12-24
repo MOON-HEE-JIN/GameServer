@@ -13,7 +13,6 @@ void CPlayer::Init(SESSION_HANDLE sessionID, int handle, int Channel, int Zone)
 	m_nEntityType = eENTITY_TYPE::ENTITY_PLAYER;
 	m_SessionHandle.store(sessionID);
 	m_iID = handle;
-	m_AOIInfo.store({ m_iID, m_stPosition, m_fMoveSpeed });
 	m_iChannel = Channel;
 	m_OwnerZone = Zone;
 
@@ -74,9 +73,21 @@ void CPlayer::MakeAOIInPacket(CPacket& packet)
 {
 	st_STC_AoiInPlayer aoi;
 
-	aoi.info = m_AOIInfo.load();
-
+	aoi.info.ID = GetID();
+	aoi.info.pos = GetPosition();
+	aoi.info.speed = GetMoveSpeed();
 	packet << aoi;
+
+	// 시야에 들어오기 전에 시작된 이동도 함께 전달한다.
+	if (GetMoveState() == eMOVESTATE::MOVEING)
+	{
+		st_STC_OtherMoveStart move{};
+		move.type = GetType();
+		move.ID = GetID();
+		move.pos = GetPosition();
+		move.dir = GetDirVector();
+		packet << move;
+	}
 }
 
 void CPlayer::MakeAOIOutPacket(CPacket& packet)
@@ -99,7 +110,7 @@ void CPlayer::SendPacket(CPacket* pPacket)
 
 void CPlayer::BroadCast(CPacket* pPacket)
 {
-	g_ZoneManager.SendZone(GetChannel(), GetZoneID(), pPacket, GetTilePos(), this);
+	m_AOIManager.Broadcast(pPacket);
 }
 
 bool CPlayer::Teleport(st_Vector3F pos)
@@ -113,5 +124,3 @@ bool CPlayer::Teleport(st_Vector3F pos)
 	}
 	return true;
 }
-
-

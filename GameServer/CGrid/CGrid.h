@@ -46,8 +46,6 @@ private:
 	std::deque<PROC_MSG> m_deferredReroutedProc;
 	std::deque<PROC_MSG> m_deferredProc;
 	std::deque<st_GridJob> m_deferredEntity;
-	
-	std::vector<CTile*> m_vecTiles;
 
 	// Grid/Move 컨테이너의 Management Ref가 해당 Thread의 Entity 소유권을 표현한다.
 	CEntityVector m_vecPlayer;
@@ -70,7 +68,6 @@ private:
 	void ApplyGridMoves();
 	bool MoveToGrid(CEntity* entity, CTile* source, CGrid& dest);
 	void NotifyGridLocation(CEntity* entity);
-	void SendMoveAOI(CEntity* entity, COORDINATE curTilePos, COORDINATE newTilePos);
 
 	bool DetachPlayer(CEntity* pEntity);
 	bool AddPlayer(CEntity* pEntity);
@@ -78,7 +75,6 @@ private:
 
 public:
 	void Init(int id, CGridZone* pParent);
-	void OnRegisterTile(CTile* pTile);
 
 	int GetRunID() { return m_iRunID; }
 	int GetID() const { return m_iID; }
@@ -99,7 +95,4 @@ public:
 
 	void ProcessPacket();
 	void Update();
-
-	void SendInitAOITile(COORDINATE& pivot, CEntity* pEntity);
-	void SendRemoveAOITile(COORDINATE& pivot, CEntity* pEntity);
 };

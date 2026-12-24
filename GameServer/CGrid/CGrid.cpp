@@ -84,7 +84,7 @@ void CGrid::EntityMoveRun()
 				g_LogGame.ELog("ERROR Change Tile Rollback Entity:%d", vec[i]->GetID());
 				continue;
 			}
-			SendMoveAOI(vec[i], curTilePos, newTilePos);
+			m_parent->EnqueueAOIJob(eAOIJobType::AOI_MOVE, vec[i], curTilePos);
 		}
 		else
 		{
@@ -168,129 +168,9 @@ bool CGrid::MoveToGrid(CEntity* entity, CTile* source, CGrid& dest)
 	}
 
 	entity->SetGridID(dest.m_iID);
-	SendMoveAOI(entity, source->GetCoord(), target->GetCoord());
+	m_parent->EnqueueAOIJob(eAOIJobType::AOI_MOVE, entity, source->GetCoord());
 	dest.NotifyGridLocation(entity);
 	return true;
-}
-
-void CGrid::SendMoveAOI(CEntity* entity, COORDINATE curTilePos, COORDINATE newTilePos)
-{
-	COORDINATE diff = newTilePos - curTilePos;
-
-#ifdef __DEBUG__
-	// 이동 으로 인한 tile 변경은 1 로 제한 된다
-	if (abs(diff.X) > 1 || abs(diff.Z) > 1)
-		g_LogGame.DLog("ERROR diff > 1");
-#endif // __DEBUG__
-
-	// 기존 AOI 범위 curTilePos +- AOI_VIEW_COUNT
-	// 변경 AOI 범위 newTilePos +- AOI_VIEW_COUNT
-	COORDINATE OutOfRangeAOI = { curTilePos.X - (diff.X), curTilePos.Z - (diff.Z) };	// 벗어난 AOI
-	COORDINATE InOfRangeAOI = { newTilePos.X + (diff.X), newTilePos.Z + (diff.Z) };		// 들어간 AOI
-
-	// 범위 밖으로 나감
-	st_STC_AoiOutPlayer outAoiPlayer{};
-	outAoiPlayer.ID = entity->GetID();
-	CPacket outAoiPacket;
-	outAoiPacket << outAoiPlayer;
-
-	// 범위 안으로 들어옴
-	st_STC_AoiInPlayer inAoiPlayer{};
-	inAoiPlayer.info.ID = entity->GetID();
-	inAoiPlayer.info.pos = entity->GetPosition();
-	inAoiPlayer.info.speed = entity->GetMoveSpeed();
-
-	CPacket inAoiPacket;
-	inAoiPacket << inAoiPlayer;
-
-	if (entity->GetMoveState() == eMOVESTATE::MOVEING)
-	{
-		st_STC_OtherMoveStart inAoiPlayerMove{};
-		inAoiPlayerMove.type = entity->GetType();
-		inAoiPlayerMove.ID = entity->GetID();
-		inAoiPlayerMove.dir = entity->GetDirVector();
-		inAoiPlayerMove.pos = entity->GetPosition();
-
-		inAoiPacket << inAoiPlayerMove;
-	}
-
-	if (diff.X != 0)
-	{
-		int MinOutH = curTilePos.Z - AOI_VIEW_COUNT;
-		int MaxOutH = curTilePos.Z + AOI_VIEW_COUNT;
-		for (int H = MinOutH; H <= MaxOutH; H++)
-		{
-			CTile* pOut = m_parent->GetTile({ OutOfRangeAOI.X, H });
-			if (pOut == nullptr)
-				continue;
-
-			// OutOfRangeAOI
-			// 시야 밖으로 나감 판정
-			pOut->EnqueueBroadCast(nullptr, &outAoiPacket);						// 다른 유저에게 삭제 메시지
-			pOut->EnqueueJob(ETILE_JOB_TYPE::NOTIFY_TILE_REMOVE_AOI, entity);	// 나에게 다른 유저 지우기 메시지
-		}
-
-		int MinInH = newTilePos.Z - AOI_VIEW_COUNT;
-		int MaxInH = newTilePos.Z + AOI_VIEW_COUNT;
-		for (int H = MinInH; H <= MaxInH; H++)
-		{
-			CTile* pIn = m_parent->GetTile({ InOfRangeAOI.X, H });
-			if (pIn == nullptr)
-				continue;
-
-			// InOfRangeAOI
-			// 시야 안으로 들어온 판정
-			pIn->EnqueueBroadCast(nullptr, &inAoiPacket);						// 다른 유저에게 생성 메시지
-			pIn->EnqueueJob(ETILE_JOB_TYPE::NOTIFY_TILE_ENTER_AOI, entity);		// 나에게 다른 유저 생성 메시지
-		}
-	}
-
-	if (diff.Z != 0)
-	{
-		int MinOutW = curTilePos.X - AOI_VIEW_COUNT;
-		int MaxOutW = curTilePos.X + AOI_VIEW_COUNT;
-
-		// 겹치는 부분 제거
-		if (diff.X < 0)
-			MaxOutW--;
-		else if (diff.X > 0)
-			MinOutW++;
-
-		for (int W = MinOutW; W <= MaxOutW; W++)
-		{
-			CTile* pOut = m_parent->GetTile({ W, OutOfRangeAOI.Z });
-			if (pOut == nullptr)
-				continue;
-
-			// OutOfRangeAOI
-			// 시야 밖으로 나감 판정
-			pOut->EnqueueBroadCast(nullptr, &outAoiPacket);						// 다른 유저에게 삭제 메시지
-			pOut->EnqueueJob(ETILE_JOB_TYPE::NOTIFY_TILE_REMOVE_AOI, entity);	// 나에게 다른 유저 지우기 메시지
-		}
-
-		int MinInW = newTilePos.X - AOI_VIEW_COUNT;
-		int MaxInW = newTilePos.X + AOI_VIEW_COUNT;
-
-		// 겹치는 부분 제거
-		if (diff.X < 0)
-			MinInW++;
-		else if (diff.X > 0)
-			MaxInW--;
-
-		for (int W = MinInW; W <= MaxInW; W++)
-		{
-			CTile* pIn = m_parent->GetTile({ W, InOfRangeAOI.Z });
-			if (pIn == nullptr)
-				continue;
-
-			// InOfRangeAOI
-			// 시야 안으로 들어온 판정
-			pIn->EnqueueBroadCast(nullptr, &inAoiPacket);						// 다른 유저에게 생성 메시지
-			pIn->EnqueueJob(ETILE_JOB_TYPE::NOTIFY_TILE_ENTER_AOI, entity);		// 나에게 다른 유저 생성 메시지
-		}
-	}
-
-	// 같은 Grid 에서 관리 할때
 }
 
 bool CGrid::ProcessLeaveJob(st_GridJob& msg)
@@ -426,7 +306,10 @@ void CGrid::GridSpawn(CEntity* pEntity)
 bool CGrid::GridEnter(CEntity* pEntity)
 {
 	GridGuard guard(m_csGrid);
-	return OnEnterGrid(pEntity);
+	if (!OnEnterGrid(pEntity))
+		return false;
+
+	return m_parent->EnqueueAOIJob(eAOIJobType::AOI_IN, pEntity);
 }
 
 bool CGrid::GridLeave(CEntity* pEntity)
@@ -459,6 +342,7 @@ void CGrid::OnSpawnGrid(CEntity* pEntity)
 			pPlayer->SendPacket(pack);
 		}
 	}
+	m_parent->EnqueueAOIJob(eAOIJobType::AOI_IN, pEntity);
 }
 
 bool CGrid::OnEnterGrid(CEntity* pEntity)
@@ -490,7 +374,6 @@ bool CGrid::OnEnterGrid(CEntity* pEntity)
 		return false;
 	}
 
-	SendInitAOITile(pTile->GetCoord(), pEntity);
 	NotifyGridLocation(pEntity);
 	return true;
 }
@@ -541,7 +424,10 @@ bool CGrid::DetachFromTile(CEntity* pEntity, const COORDINATE& sourceTile)
 		return false;
 	}
 
-	SendRemoveAOITile(pTile->GetCoord(), pEntity);
+	const bool released = pEntity->GetType() == eENTITY_TYPE::ENTITY_PLAYER &&
+		static_cast<CPlayer*>(pEntity)->GetRelease();
+	m_parent->EnqueueAOIJob(released ? eAOIJobType::AOI_REMOVE : eAOIJobType::AOI_OUT, pEntity);
+	pEntity->GetAOIManager()->Leave();
 	return true;
 }
 
@@ -550,12 +436,6 @@ void CGrid::Init(int id, CGridZone* pParent)
 	m_iID = id;
 	m_parent = pParent;
 	m_iRunID = pParent->GetProcID();
-}
-
-void CGrid::OnRegisterTile(CTile* pTile)
-{
-	m_vecTiles.push_back(pTile);
-	pTile->OnReigsterGrid(m_iID);
 }
 
 void CGrid::EnqueueProcJob(PROC_MSG& msg)
@@ -689,9 +569,9 @@ void CGrid::Update()
 
 	GridGuard guard(m_csGrid);
 
-	// 등록 Tile 개수는 vector 자체를 기준으로 순회해 중복 카운트 상태를 제거한다.
-	for (CTile* pTile : m_vecTiles)
-		pTile->Update();
+	// Grid 이동과 동시에 두 스레드가 같은 큐를 소비하지 않도록 잠금 안에서 처리한다.
+	for (CEntity* pEntity : m_vecPlayer.GetVector())
+		pEntity->GetAOIManager()->Update();
 }
 
 bool CGrid::AddPlayer(CEntity* pEntity)
@@ -723,52 +603,4 @@ bool CGrid::DetachPlayer(CEntity* pEntity)
 	m_vecMove.RemoveEntity(pEntity);
 
 	return true;
-}
-
-void CGrid::SendInitAOITile(COORDINATE& pivot, CEntity* pEntity)
-{
-	st_STC_AoiInPlayer res{};
-	res.info.ID = pEntity->GetID();
-	res.info.pos = pEntity->GetPosition();
-	res.info.speed = pEntity->GetMoveSpeed();
-
-	CPacket cPacket;
-	cPacket << res;
-
-	// 해당 Player 에게 해당 Grid 에 있는 Player 들의 정보 보내기
-	for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-	{
-		for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-		{
-			CTile* pAOITile = m_parent->GetTile({ pivot.X + x, pivot.Z + z });
-			if (pAOITile == nullptr)
-				continue;
-
-			// 시야 안 정보를 나에게 보냄
-			pAOITile->EnqueueJob(ETILE_JOB_TYPE::NOTIFY_TILE_ENTER_AOI, pEntity);
-			// 나의 정보를 시야에 보냄
-			pAOITile->EnqueueBroadCast(pEntity, &cPacket);
-		}
-	}
-}
-
-void CGrid::SendRemoveAOITile(COORDINATE& pivot, CEntity* pEntity)
-{
-	CPacket cPacket;
-	st_STC_AoiOutPlayer res{};
-	res.ID = pEntity->GetID();
-
-	cPacket << res;
-
-	for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-	{
-		for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-		{
-			CTile* pAOITile = m_parent->GetTile({ pivot.X + x, pivot.Z + z });
-			if (pAOITile == nullptr)
-				continue;
-
-			pAOITile->EnqueueBroadCast(pEntity, &cPacket);
-		}
-	}
 }

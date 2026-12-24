@@ -43,12 +43,9 @@ protected:
 	CAOIManager m_AOIManager{ this };
 
 	st_Vector3F m_stPosition;
-	std::atomic<Rpc::GameClient::st_PlayerInfo> m_AOIInfo{};
 	st_Vector3F m_stGoalPosition;
 	st_Vector3F m_stDirVector;
 	eMOVESTATE m_eMoveState;
-	std::atomic<uint64_t> m_iMoveRevision;
-	inline static std::atomic<uint64_t> s_iMoveRevision{ 0 };
 	//CZoneBase* m_pZone;
 protected:
 	void Reset();
@@ -78,8 +75,6 @@ public:
 	st_Vector3F GetDirVector() { return m_stDirVector; }
 	float GetMoveSpeed() { return m_fMoveSpeed; }
 	int GetMoveState() { return m_eMoveState; }
-	uint64_t GetMoveRevision() const { return m_iMoveRevision.load(std::memory_order_acquire); }
-	static uint64_t GetCurrentMoveRevision() { return s_iMoveRevision.load(std::memory_order_acquire); }
 	int GetType() { return m_nEntityType; }
 	int GetID() { return m_iID; }
 	CAOIManager* GetAOIManager() { return &m_AOIManager; }
@@ -95,11 +90,7 @@ public:
 			std::memory_order_acq_rel, std::memory_order_acquire);
 	}
 	void SetTilePos(COORDINATE& coord) { m_stTilePos = coord; }
-	void SetPosition(st_Vector3F pos)
-	{
-		m_stPosition = pos;
-		m_AOIInfo.store({ m_iID, pos, m_fMoveSpeed });
-	}
+	void SetPosition(st_Vector3F pos) { m_stPosition = pos; }
 	void StopMovement();
 	int MoveStart(st_Vector3F goal, st_Vector3F dir);
 	void MoveComplete();

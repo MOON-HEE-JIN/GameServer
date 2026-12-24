@@ -33,7 +33,6 @@ struct AOI_JOB
 	eAOIJobType type;
 	AOI_ENTITY_INFO entityInfo;
 	AOI_TILE_INFO tileInfo;
-	CPacket packet;
 };
 
 struct AOI_ENTITY_SESSION

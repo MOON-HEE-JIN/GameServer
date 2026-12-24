@@ -46,11 +46,8 @@ void CAOIProcessor::EnqueueTileAOI(int tileX, int tileZ, CEntity* pEntity, const
 		if (other == job.id)
 			continue;
 
-		CEntity* pOther = g_Net.GetPlayer(other.id, other.session);
-		if (pOther == nullptr)
-			continue;
-
-		pOther->GetAOIManager()->Enqueue(job);
+		if (CPlayer* pOther = g_Net.GetPlayer(other.id, other.session))
+			pOther->GetAOIManager()->Enqueue(job);
 		if (job.type == eAOIJobType::AOI_REMOVE)
 			continue;
 

@@ -33,7 +33,6 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 		return TransferResult::Failed;
 
 	CGrid* grid = GetGrid(player->GetGridID());
-	
 #ifdef __ZONE_HANDOFF__
 	if (!grid)
 	{
@@ -116,13 +115,12 @@ void CGridZone::InitGrids(int width, int height, int gridColumns, int gridRows)
 		{
 			int tileID = H * m_iTileCountW + W;
 			m_vecTiles[tileID] = std::make_unique<CTile>();
-			m_vecTiles[tileID]->Init(this, { W,H });
 
 			// Tile의 X/Y 위치로 관리 Grid를 구하고 행 우선 ID로 변환한다.
 			const int gridX = (W * gridColumns) / m_iTileCountW;
 			const int gridY = (H * gridRows) / m_iTileCountH;
 			const int GridID = gridY * gridColumns + gridX;
-			m_vecGrids[GridID]->OnRegisterTile(m_vecTiles[tileID].get());
+			m_vecTiles[tileID]->Init(GridID, { W, H });
 		}
 	}
 
@@ -152,7 +150,6 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 	}
 	pPlayer->SetPosition(pos);
 	pPlayer->SetGridID(pNewGrid->GetID());
-	
 	Rpc::GameClient::st_STC_Teleport res{};
 	res.ret = Rpc::GameClient::ERROR_CODE::NOT_ERROR;
 	res.pos = pPlayer->GetPosition();
@@ -188,25 +185,6 @@ void CGridZone::PopMoveVector(CEntity* pEntity)
 	pCurGrid->RemoveMoveVector(pEntity);
 
 	//g_LogGame.DLog("Pop MoveVector EntityID : %d, GridID : %d", pEntity->GetID(), pEntity->GetGridID());
-}
-
-void CGridZone::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
-{
-	// 해당 Player 에게 해당 Grid 에 있는 Player 들의 정보 보내기
-	for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-	{
-		for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-		{
-			CTile* pAOITile = GetTile({ pivot.X + x, pivot.Z + z });
-			if (pAOITile == nullptr)
-				continue;
-
-			if (pAOITile->GetActiveCount() == 0)
-				continue;
-
-			pAOITile->EnqueueBroadCast(pPlayer, pPacket);
-		}
-	}
 }
 
 bool CGridZone::EnqueueAOIJob(eAOIJobType type, CEntity* pEntity, COORDINATE beforetile)

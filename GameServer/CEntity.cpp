@@ -1,4 +1,5 @@
 ﻿#include "CEntity.h"
+#include "NetWork/CNetServer.h"
 #include "ZoneManager/CZoneManager.h"
 #include "./CUtill/CUtill.h"
 #include "Log/CLog.h"
@@ -29,7 +30,6 @@ void CEntity::Reset()
     m_stGoalPosition.Zero();
     m_stDirVector.Zero();
     m_eMoveState = eMOVESTATE::STOPPED;
-	m_iMoveRevision.store(0, std::memory_order_relaxed);
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
 	m_stTilePos = COORDINATE(-1, -1);
@@ -134,8 +134,6 @@ int CEntity::MoveStart(st_Vector3F goal, st_Vector3F dir)
 	{
 		m_stGoalPosition = goal;
 		m_stDirVector = dir;
-		m_iMoveRevision.store(s_iMoveRevision.fetch_add(1, std::memory_order_acq_rel) + 1,
-			std::memory_order_release);
 		return 0;
     }
 
@@ -150,9 +148,6 @@ int CEntity::MoveStart(st_Vector3F goal, st_Vector3F dir)
 		m_stDirVector.Zero();
 		return ERROR_CODE::MOVE_REGISTERATION_FAILED;
 	}
-
-	m_iMoveRevision.store(s_iMoveRevision.fetch_add(1, std::memory_order_acq_rel) + 1,
-		std::memory_order_release);
 
     return 0;
 }
@@ -184,8 +179,9 @@ void CEntity::MoveComplete()
     CPacket pack;
     pack << res;
     
-	// Zone Broadcast
-    g_ZoneManager.SendZone(GetChannel(), GetZoneID(), &pack, GetTilePos());
+	if (m_nEntityType == eENTITY_TYPE::ENTITY_PLAYER)
+		TrySend(GetSessionHandle(), &pack);
+	m_AOIManager.Broadcast(&pack);
 }
 
 int CEntity::MoveStop(st_Vector3F pos)

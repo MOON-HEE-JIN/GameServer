@@ -221,6 +221,19 @@ unsigned __stdcall ProcMainWorldWorkerThread(void* arg)
         // MainWorld 는 여기서 각각 실행GridThread 로 넣어 줘야한다
         s_ProcWorker[procID]->ProxyProc();
         s_ProcWorker[procID]->ZoneProc();
+
+        const double nowtime = CUtil::GetQPCNowTime();
+        accumulatedtime += nowtime - lasttime;
+        lasttime = nowtime;
+        int nLoop = 0;
+        while (accumulatedtime >= FIXED_DELTA && nLoop < MAX_FRAME_LOOP_COUNT)
+        {
+            s_ProcWorker[procID]->ZoneUpdateByFrame();
+            accumulatedtime -= FIXED_DELTA;
+            ++nLoop;
+        }
+        if (nLoop == MAX_FRAME_LOOP_COUNT)
+            accumulatedtime = 0.0;
     }
 
     g_LogThread.ILog("=== END THREAD ProcWorkerThread ===");
@@ -250,11 +263,7 @@ SEND_ERROR_PACKET:
         auto it = m_gridZones.find({ pPlayer->GetZoneID(), pPlayer->GetChannel() });
         if(it == m_gridZones.end())
 			goto SEND_ERROR_PACKET;
-#ifdef __GRID_HANDOFF__
-		CGrid* pGrid = it->second->GetGrid(pPlayer->GetRoutingGridID());
-#else
 		CGrid* pGrid = it->second->GetGrid(pPlayer->GetGridID());
-#endif
 		if (pGrid == nullptr)
 			goto SEND_ERROR_PACKET;
 

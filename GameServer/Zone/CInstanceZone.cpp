@@ -11,6 +11,7 @@ void CInstanceZone::Process()
 {
 	for (const auto& grid : m_vecGrids)
 		grid->ProcessPacket();
+	m_AOIProcessor.Update();
 	for (const auto& grid : m_vecGrids)
 		grid->Update();
 }

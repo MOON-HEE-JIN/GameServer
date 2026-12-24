@@ -23,7 +23,7 @@ CZoneBasic::TransferResult CGridZone::EnterZone(CPlayer* pPlayer)
 		return TransferResult::Failed;
 	pPlayer->StopMovement();
 	pPlayer->SetPosition(spawnPos);
-	grid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_SPAWN, pPlayer);
+	grid->GridSpawn(pPlayer);
 	return TransferResult::PendingGrid;
 }
 
@@ -32,12 +32,7 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 	if (!player)
 		return TransferResult::Failed;
 
-#ifdef __GRID_HANDOFF__
-	CGrid* grid = GetGrid(player->GetRoutingGridID());
-#else
 	CGrid* grid = GetGrid(player->GetGridID());
-#endif
-	
 #ifdef __ZONE_HANDOFF__
 	if (!grid)
 	{
@@ -66,7 +61,8 @@ CZoneBasic::TransferResult CGridZone::LeaveForTransfer(CPlayer* player, CZoneBas
 		return TransferResult::PendingGrid;
 	}
 #else
-	grid->DirectLeaveGrid(player);
+	if (!grid->GridLeave(player))
+		return TransferResult::Failed;
 #endif //__ZONE_HANDOFF__
 	return TransferResult::Completed;
 }
@@ -81,11 +77,7 @@ CZoneBasic::TransferResult CGridZone::ReleaseForTransfer(CPlayer* player, CZoneB
 	if (!EnqueueEnterQueue(job))
 		return TransferResult::Failed;
 
-#ifdef __GRID_HANDOFF__
-	CGrid* grid = GetGrid(player->GetRoutingGridID());
-#else
 	CGrid* grid = GetGrid(player->GetGridID());
-#endif
 
 	if (grid == nullptr)
 		return TransferResult::Failed;
@@ -123,15 +115,16 @@ void CGridZone::InitGrids(int width, int height, int gridColumns, int gridRows)
 		{
 			int tileID = H * m_iTileCountW + W;
 			m_vecTiles[tileID] = std::make_unique<CTile>();
-			m_vecTiles[tileID]->Init(this, { W,H });
 
 			// Tile의 X/Y 위치로 관리 Grid를 구하고 행 우선 ID로 변환한다.
 			const int gridX = (W * gridColumns) / m_iTileCountW;
 			const int gridY = (H * gridRows) / m_iTileCountH;
 			const int GridID = gridY * gridColumns + gridX;
-			m_vecGrids[GridID]->OnRegisterTile(m_vecTiles[tileID].get());
+			m_vecTiles[tileID]->Init(GridID, { W, H });
 		}
 	}
+
+	m_AOIProcessor.Init(m_iTileCountW, m_iTileCountH, this);
 }
 
 bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
@@ -148,24 +141,6 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 	if (pCurGrid == nullptr || pNewGrid == nullptr)
 		return false;
 
-#ifdef __GRID_HANDOFF__
-	int sourceGridID = pCurGrid->GetID();
-	COORDINATE sourceTile = pPlayer->GetTilePos();
-	st_Vector3F sourcePosition = pPlayer->GetPosition();
-	pPlayer->MoveStop(sourcePosition);
-	pPlayer->BeginGridTransfer(pNewGrid->GetID());
-
-	// 대상 Grid 등록 완료 전에는 성공 응답을 보내지 않는다.
-	if (!pCurGrid->RemoveForTeleport(pPlayer))
-	{
-		pPlayer->CompleteGridTransfer();
-		return false;
-	}
-
-	pPlayer->SetPosition(pos);
-	pNewGrid->EnqueueEntityJob(
-		EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer, sourceGridID, sourceTile, sourcePosition);
-#else
 	pPlayer->MoveStop(pPlayer->GetPosition());
 	pPlayer->AddQueRef();
 	if (!pCurGrid->RemoveForTeleport(pPlayer))
@@ -175,7 +150,6 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 	}
 	pPlayer->SetPosition(pos);
 	pPlayer->SetGridID(pNewGrid->GetID());
-	
 	Rpc::GameClient::st_STC_Teleport res{};
 	res.ret = Rpc::GameClient::ERROR_CODE::NOT_ERROR;
 	res.pos = pPlayer->GetPosition();
@@ -183,7 +157,6 @@ bool CGridZone::Teleport(CPlayer* pPlayer, st_Vector3F pos)
 
 	pNewGrid->EnqueueEntityJob(EGRID_MSG_TYPE::GRID_MSG_TELEPORT, pPlayer);
 	pPlayer->ReleaseQueRef();
-#endif
 
 	return true;
 }
@@ -214,23 +187,19 @@ void CGridZone::PopMoveVector(CEntity* pEntity)
 	//g_LogGame.DLog("Pop MoveVector EntityID : %d, GridID : %d", pEntity->GetID(), pEntity->GetGridID());
 }
 
-void CGridZone::BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer)
+bool CGridZone::EnqueueAOIJob(eAOIJobType type, CEntity* pEntity, COORDINATE beforetile)
 {
-	// 해당 Player 에게 해당 Grid 에 있는 Player 들의 정보 보내기
-	for (int z = -AOI_VIEW_COUNT; z <= AOI_VIEW_COUNT; z++)
-	{
-		for (int x = -AOI_VIEW_COUNT; x <= AOI_VIEW_COUNT; x++)
-		{
-			CTile* pAOITile = GetTile({ pivot.X + x, pivot.Z + z });
-			if (pAOITile == nullptr)
-				continue;
+	if (pEntity == nullptr)
+		return false;
 
-			if (pAOITile->GetActiveCount() == 0)
-				continue;
+	// 이동은 목적 타일에 진입한 뒤 이전 타일 좌표를 함께 전달한다.
+	AOI_JOB job{};
+	job.type = type;
+	job.pEntity = pEntity;
+	job.tileInfo.tile = pEntity->GetTilePos();
+	job.tileInfo.beforetile = beforetile;
 
-			pAOITile->EnqueueBroadCast(pPlayer, pPacket);
-		}
-	}
+	return m_AOIProcessor.Enqueue(job);
 }
 
 COORDINATE CGridZone::CalCoord(st_Vector3F pos)

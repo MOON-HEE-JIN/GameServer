@@ -49,6 +49,9 @@
     <Filter Include="소스 파일\Stub\Game">
       <UniqueIdentifier>{2f9aa5de-5fe0-4861-93dd-80274ac884ae}</UniqueIdentifier>
     </Filter>
+    <Filter Include="소스 파일\Manager">
+      <UniqueIdentifier>{20990d34-44a3-4f87-84e5-de0396eabb4c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -152,6 +155,12 @@
     </ClCompile>
     <ClCompile Include="Stub\GameClient.Serialization.g.cpp">
       <Filter>소스 파일\Stub\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="ZoneManager\CAOIProcessor.cpp">
+      <Filter>소스 파일\ZoneManager</Filter>
+    </ClCompile>
+    <ClCompile Include="Manager\CAOIManager.cpp">
+      <Filter>소스 파일</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -313,6 +322,18 @@
     </ClInclude>
     <ClInclude Include="Stub\GameClient.StructDef.g.h">
       <Filter>소스 파일\Stub\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="CUtill\CTManagmentVector.h">
+      <Filter>소스 파일\CUtill</Filter>
+    </ClInclude>
+    <ClInclude Include="AOIDefine.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="ZoneManager\CAOIProcessor.h">
+      <Filter>소스 파일\ZoneManager</Filter>
+    </ClInclude>
+    <ClInclude Include="Manager\CAOIManager.h">
+      <Filter>소스 파일\Manager</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

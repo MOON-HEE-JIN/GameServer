@@ -40,7 +40,7 @@ private:
 	static unsigned __stdcall WorkerThread(void* arg);
 public:
 	void MessageRouting(std::vector<PROC_MSG>& vec);
-	virtual void Process() override {};
+	virtual void Process() override;
 	virtual bool SendZoneInfo(CPlayer* pPlayer) override;
 	void Run(int id);
 	void Start();

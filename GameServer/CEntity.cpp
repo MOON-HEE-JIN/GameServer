@@ -1,4 +1,5 @@
 ﻿#include "CEntity.h"
+#include "NetWork/CNetServer.h"
 #include "ZoneManager/CZoneManager.h"
 #include "./CUtill/CUtill.h"
 #include "Log/CLog.h"
@@ -16,22 +17,21 @@ CEntity::CEntity()
 void CEntity::Reset()
 {
     m_nEntityType = eENTITY_TYPE::ENTITY_NONE;
+    m_iID = -1;
+    m_SessionHandle.store(SESSION_HANDLE());
 
     m_iChannel = 0;
     m_OwnerZone.store(0);			                			// 처리 Zone 에 대한 id
     m_eZoneStatus = eZONESTATUS::NONE;							// 현재 Zone 에 서 의 상태
 
     m_fMoveSpeed = 5.0f;
-    m_stPosition.Zero();
+    m_AOIManager.Clear();
+    SetPosition(st_Vector3F{});
     m_stGoalPosition.Zero();
     m_stDirVector.Zero();
     m_eMoveState = eMOVESTATE::STOPPED;
-	m_iMoveRevision.store(0, std::memory_order_relaxed);
 
 	m_iGridID.store(-1, std::memory_order_relaxed);
-#ifdef __GRID_HANDOFF__
-	m_iPendingGridID.store(-1, std::memory_order_relaxed);
-#endif
 	m_stTilePos = COORDINATE(-1, -1);
     m_iRef.store(0);
     m_iMagRef.store(0);
@@ -53,13 +53,13 @@ bool CEntity::MoveUpdate()
 	
 	if (remaindist <= speeddist)
 	{
-		m_stPosition = m_stGoalPosition;
+		SetPosition(m_stGoalPosition);
 		MoveComplete();
         return true;
     }
     else
     {
-		m_stPosition += st_Vector3F(speedDx, speedDy, speedDz);
+		SetPosition(m_stPosition + st_Vector3F(speedDx, speedDy, speedDz));
     }
 
     return false;
@@ -134,8 +134,6 @@ int CEntity::MoveStart(st_Vector3F goal, st_Vector3F dir)
 	{
 		m_stGoalPosition = goal;
 		m_stDirVector = dir;
-		m_iMoveRevision.store(s_iMoveRevision.fetch_add(1, std::memory_order_acq_rel) + 1,
-			std::memory_order_release);
 		return 0;
     }
 
@@ -150,9 +148,6 @@ int CEntity::MoveStart(st_Vector3F goal, st_Vector3F dir)
 		m_stDirVector.Zero();
 		return ERROR_CODE::MOVE_REGISTERATION_FAILED;
 	}
-
-	m_iMoveRevision.store(s_iMoveRevision.fetch_add(1, std::memory_order_acq_rel) + 1,
-		std::memory_order_release);
 
     return 0;
 }
@@ -176,7 +171,7 @@ void CEntity::MoveComplete()
     switch (m_nEntityType)
     {
     case eENTITY_TYPE::ENTITY_PLAYER:
-        res.ID = ((CPlayer*)this)->GetID();
+        res.ID = GetID();
         break;
     default:
         break;
@@ -184,8 +179,9 @@ void CEntity::MoveComplete()
     CPacket pack;
     pack << res;
     
-	// Zone Broadcast
-    g_ZoneManager.SendZone(GetChannel(), GetZoneID(), &pack, GetTilePos());
+	if (m_nEntityType == eENTITY_TYPE::ENTITY_PLAYER)
+		TrySend(GetSessionHandle(), &pack);
+	m_AOIManager.Broadcast(&pack);
 }
 
 int CEntity::MoveStop(st_Vector3F pos)

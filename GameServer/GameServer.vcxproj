@@ -140,6 +140,7 @@
     <ClCompile Include="Log\CLog.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MainWorld\CMainWorld.cpp" />
+    <ClCompile Include="Manager\CAOIManager.cpp" />
     <ClCompile Include="MemoryManager\MemoryManager.cpp" />
     <ClCompile Include="NetWork\CBaseNet.cpp" />
     <ClCompile Include="NetWork\CGMSession.cpp" />
@@ -153,6 +154,7 @@
     <ClCompile Include="Stub\ChatGame.Serialization.g.cpp" />
     <ClCompile Include="Stub\GameClient.ClientToGameServerStub.g.cpp" />
     <ClCompile Include="Stub\GameClient.Serialization.g.cpp" />
+    <ClCompile Include="ZoneManager\CAOIProcessor.cpp" />
     <ClCompile Include="ZoneManager\CZoneManager.cpp" />
     <ClCompile Include="Zone\CBinZone.cpp" />
     <ClCompile Include="Zone\CBinZoneIdx.cpp" />
@@ -163,6 +165,7 @@
     <ClCompile Include="Zone\CZone_Login.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AOIDefine.h" />
     <ClInclude Include="CEntity.h" />
     <ClInclude Include="CGrid\CGrid.h" />
     <ClInclude Include="CGrid\CTile.h" />
@@ -176,12 +179,14 @@
     <ClInclude Include="CUtill\CLockQueueh.h" />
     <ClInclude Include="CUtill\CPacket.h" />
     <ClInclude Include="CUtill\CRingBuffer.h" />
+    <ClInclude Include="CUtill\CTManagmentVector.h" />
     <ClInclude Include="CUtill\CUtill.h" />
     <ClInclude Include="GameServerDef.h" />
     <ClInclude Include="GameServerEnumDef.h" />
     <ClInclude Include="Http\CHttpApiClient.h" />
     <ClInclude Include="Log\CLog.h" />
     <ClInclude Include="MainWorld\CMainWorld.h" />
+    <ClInclude Include="Manager\CAOIManager.h" />
     <ClInclude Include="MemoryManager\CHazardMemoryPool_FromGPT.h" />
     <ClInclude Include="MemoryManager\CLockFreeQueue_FromGPT.h" />
     <ClInclude Include="MemoryManager\CLockFreeQueue_SPSC.h" />
@@ -207,6 +212,7 @@
     <ClInclude Include="Stub\GameClient.Serialization.g.h" />
     <ClInclude Include="Stub\GameClient.StructDef.g.h" />
     <ClInclude Include="Stub\ProjectDefineStruct.h" />
+    <ClInclude Include="ZoneManager\CAOIProcessor.h" />
     <ClInclude Include="ZoneManager\CZoneManager.h" />
     <ClInclude Include="Zone\CBinZone.h" />
     <ClInclude Include="Zone\CBinZoneIdx.h" />

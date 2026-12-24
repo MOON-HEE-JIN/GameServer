@@ -3,11 +3,21 @@
 #include "CZoneBasic.h"
 #include "../CGrid/CGrid.h"
 #include "../CGrid/CTile.h"
+#include "../ZoneManager/CAOIProcessor.h"
 #include <memory>
 
 // Grid와 Tile은 월드와 인스턴스 존에서만 소유한다.
 class CGridZone : public CZoneBasic
 {
+
+private:
+	int m_iTileCountW = 0;
+	int m_iTileCountH = 0;
+	std::vector<std::unique_ptr<CTile>> m_vecTiles;
+protected:
+	CAOIProcessor m_AOIProcessor;
+	std::vector<std::unique_ptr<CGrid>> m_vecGrids;
+
 public:
 	using CZoneBasic::CZoneBasic;
 
@@ -24,8 +34,8 @@ public:
 	bool Teleport(CPlayer* pPlayer, st_Vector3F pos) override;
 	bool PushMoveVector(CEntity* pEntity) override;
 	void PopMoveVector(CEntity* pEntity) override;
-	void BoradCast(CPacket* pPacket, COORDINATE pivot, CPlayer* pPlayer = nullptr) override;
 
+	bool EnqueueAOIJob(eAOIJobType type, CEntity* pEntity, COORDINATE beforetile = { -1, -1 });
 protected:
 	TransferResult EnterZone(CPlayer* pPlayer) override;
 	TransferResult LeaveForTransfer(CPlayer* player, CZoneBasic* destination) override;
@@ -34,10 +44,4 @@ protected:
 #endif
 
 	void InitGrids(int width, int height, int gridColumns, int gridRows);
-	std::vector<std::unique_ptr<CGrid>> m_vecGrids;
-
-private:
-	int m_iTileCountW = 0;
-	int m_iTileCountH = 0;
-	std::vector<std::unique_ptr<CTile>> m_vecTiles;
 };

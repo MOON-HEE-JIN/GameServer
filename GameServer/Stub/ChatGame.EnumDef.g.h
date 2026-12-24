@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 namespace Rpc::ChatGame
 {
@@ -14,12 +14,7 @@ namespace ERROR_CODE
 
 namespace OBJECT 
  {
-	enum OBJECT
-	{
-		PLAYER = 111,			//
-		MONSTER = 222,			//
-		DROPITEM = 333,			//
-	};
+	
 };
 
 } // namespace Rpc::ChatGame

@@ -17,12 +17,12 @@ CZone_Login::~CZone_Login()
 
 CZoneBasic::TransferResult CZone_Login::EnterZone(CPlayer* pPlayer)
 {
-	if (!pPlayer || !m_vecEntitys.AddEntity(pPlayer))
+	if (!pPlayer || !m_vecPlayers.AddEntity(pPlayer))
 		return TransferResult::Failed;
 
 	if (!TryChangeZone(pPlayer->GetSessionHandle(), GetProcID()))
 	{
-		m_vecEntitys.RemoveEntity(pPlayer);
+		m_vecPlayers.RemoveEntity(pPlayer);
 		return TransferResult::Failed;
 	}
 
